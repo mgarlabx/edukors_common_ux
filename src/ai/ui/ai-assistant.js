@@ -707,6 +707,9 @@ globalThis.EdukorsAiAssistant = (() => {
       }
       try {
         const result = await tool.run(doc, args ?? {});
+        // Pictures for the model to look at: { images: [{ mimeType, data (base64) }], ...the rest as text }.
+        const images = Array.isArray(result?.images) && result.images.every(i => /^image\/(png|jpeg|gif|webp)$/.test(i?.mimeType) && typeof i?.data === 'string') ? result.images : null;
+        if (images) { const { images: _, ...rest } = result; return { content: JSON.stringify(Object.keys(rest).length ? rest : { ok: true }), images: images.map(({ mimeType, data }) => ({ mimeType, data })) }; }
         return { content: typeof result === 'string' ? result : JSON.stringify(result ?? { ok: true }) };
       } catch (error) {
         return { content: error?.message || String(error), isError: true };

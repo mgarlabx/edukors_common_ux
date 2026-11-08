@@ -79,7 +79,7 @@ const Message = z.object({
     result: z.unknown().optional(),
     error: z.object({ code: z.string().optional(), message: z.string().optional() }).optional(),
 });
-const ToolReply = z.object({ content: z.string(), isError: z.boolean().optional() });
+const ToolReply = z.object({ content: z.string(), images: z.array(z.object({ mimeType: z.enum(["image/png", "image/jpeg", "image/gif", "image/webp"]), data: z.string() })).max(10).optional(), isError: z.boolean().optional() });
 const AuthorizeReply = z.object({ allow: z.boolean(), message: z.string().optional() });
 export function createHostDispatcher({ ai, send, toolTimeoutMs = 120_000, methods: extra = {} }) {
     const log = ai.diagnostics.scoped("host");

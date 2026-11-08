@@ -6,6 +6,11 @@ import { z } from "zod";
 export interface ToolResult {
     /** What the model reads back. */
     content: string;
+    /** Pictures the model looks at (MCP image content), after the text. */
+    images?: {
+        mimeType: "image/png" | "image/jpeg" | "image/gif" | "image/webp";
+        data: string;
+    }[];
     isError?: boolean;
 }
 export interface ToolCallContext {

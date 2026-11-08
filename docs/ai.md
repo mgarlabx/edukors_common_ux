@@ -16,6 +16,8 @@ Every EDUKORS app shares one AI experience: choose a service, connect an account
 | Screens | `src/ai/ui/ai-settings.js`, `src/ai/ui/ai-assistant.js`, helpers in `ai-ui.js` | page |
 | App configuration | `demo/assistant.js` (instructions, tools, context) | page |
 
+An app tool's `run` may return `{ images: [{ mimeType, data }], ...rest }` (PNG, JPEG, GIF or WebP in base64, up to 10): the model receives the rest as text and the pictures as MCP image content, so it can look at images kept inside the document.
+
 The screens never call Electron or a server directly. `EdukorsAiHost` picks a transport at start: `globalThis.EdukorsDesktop.ai` (`send`, `onMessage`) when the Electron preload provides it; the development host when the page comes from `127.0.0.1` with a token; otherwise none, and the screens say the assistant needs the desktop app.
 
 ## The agent's folder

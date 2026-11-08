@@ -23,7 +23,7 @@ export function createToolMcpServer(tools, call, name = TOOL_SERVER_NAME) {
     }));
     mcp.server.setRequestHandler(CallToolRequestSchema, async (request) => {
         const result = await call(request.params.name, request.params.arguments ?? {});
-        return { content: [{ type: "text", text: result.content }], isError: Boolean(result.isError) };
+        return { content: [{ type: "text", text: result.content }, ...(result.images ?? []).map((i) => ({ type: "image", data: i.data, mimeType: i.mimeType }))], isError: Boolean(result.isError) };
     });
     return mcp;
 }
