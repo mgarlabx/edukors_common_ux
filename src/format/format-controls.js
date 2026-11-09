@@ -4,10 +4,17 @@
 //   shape: line width (typed or preset), line style, line color, fill, shadow, opacity
 //   align:  left, center, right, justify (one at a time)
 //   valign: top, middle, bottom (one at a time)
-//   lists:  bulleted, numbered (one at a time, or none)
+//   lists:  bulleted, numbered (one at a time, or none); markers styled like their text with EdukorsListMarkers (list-markers.js)
+//   lineSpacing: decrease and increase the line spacing (state.lineHeight, a multiple of the font size; steps in options.lineHeights)
 //   link:   popover with address (http, https, mailto) and a Create QR code button (reported as the `createQr` action with the address); apply and remove
 //   image:  replace (an action the app handles), crop toggle, keep proportions, border (line width, style, color), shadow, opacity
 //   arrange: bring to front, send to back (actions the app handles)
+// Compact groups (dropdowns, for narrow bars; an app picks them instead of the ones above):
+//   textCompact: bold, italic, underline, a menu with strikethrough, subscript and superscript, font size, family, color
+//   alignMenu: one menu with left, center, right, justify and (when state.valign is set) top, middle, bottom
+//   paragraphMenu: one menu with bulleted and numbered lists (when state.list is set) and the line spacing steps
+//   arrangeMenu: one menu with bring to front, send to back and, when state.canGroup/canUngroup is set, group and ungroup
+//   (actions group and ungroup); options.compact also leaves keepRatio out of shape and image
 //   table: a menu of table actions (rows, columns, merge, split, header row, delete), reported as tableAction, and the
 //          cells' fill (cellFill); the app may pass its own actions as options.tableActions
 //   blockStyle: the paragraph's style (normal, headings 1–3, quote, code; the app may pass its own list as options.blockStyles)
@@ -33,7 +40,10 @@ globalThis.EdukorsFormat = (() => {
     blockStyles: [['paragraph', 'fmtStyleNormal'], ['heading1', 'fmtHeading1'], ['heading2', 'fmtHeading2'], ['heading3', 'fmtHeading3'], ['quote', 'fmtQuote'], ['code', 'fmtCodeBlock']],
     // Limits for typed sizes. Typed values are rounded to `step` and clamped; invalid input restores the previous value.
     fontSizeRange: { min: 1, max: 400, step: 1 },
-    lineWidthRange: { min: 0, max: 50, step: 0.5 }
+    lineWidthRange: { min: 0, max: 50, step: 0.5 },
+    // Line spacing steps (multiples of the font size) and the limits beyond them.
+    lineHeights: [0.9, 1, 1.15, 1.25, 1.5, 1.75, 2, 2.5, 3],
+    lineHeightRange: { min: 0.5, max: 5, step: 0.25 }
   };
   const hexColor = value => {
     const match = /^#?([\da-f]{3}|[\da-f]{6})$/i.exec(value.trim());
@@ -77,7 +87,7 @@ globalThis.EdukorsFormat = (() => {
     if (tip !== label) button.setAttribute('aria-label', tip);
     button.addEventListener('mousedown', keep);
     let menu = null;
-    const items = () => [...menu.querySelectorAll('[role="option"]')];
+    const items = () => [...menu.querySelectorAll('[role="option"]:not(:disabled)')];
     // Focus returns to the trigger only if it was inside the menu (keyboard use); with the mouse, the focus never left
     // the app's editing surface, so its text selection is kept.
     function close(focus = true) {
@@ -94,7 +104,8 @@ globalThis.EdukorsFormat = (() => {
       for (const option of options) {
         // { separator: true } draws a line between groups of options.
         if (option.separator) { menu.append(el('div', { class: 'pick-separator', role: 'separator' })); continue; }
-        const item = el('button', { type: 'button', role: 'option', 'aria-selected': String(option.selected === true), 'aria-label': option.title || '', title: option.title || '' }, [option.label]);
+        const item = el('button', { type: 'button', role: 'option', 'aria-selected': String(option.selected === true), 'aria-label': option.title || '', title: option.title || '' }, [...(option.icon ? [iconNode(option.icon)] : []), option.label]);
+        if (option.disabled) item.disabled = true;
         if (!option.title) item.removeAttribute('aria-label');
         // `tip`: an instant custom tooltip instead of the native title (used for color names).
         if (option.tip) { item.removeAttribute('title'); item.setAttribute('aria-label', option.tip); item.append(el('span', { class: 'tooltip', 'aria-hidden': 'true', text: option.tip })); }
@@ -403,7 +414,48 @@ globalThis.EdukorsFormat = (() => {
     ];
   }
 
+  // A menu whose button shows an icon (the current choice) and whose options are toggles or actions.
+  const iconMenu = ({ id, label, icon, options, onPick }) => {
+    const wrapper = pick({ id, label, value: '', icon, options, onPick });
+    wrapper.querySelector('.pick-button').classList.add('icon-pick');
+    return wrapper;
+  };
+  const textToggles = ({ state, t, change }) => [['bold', 'fmtBold', 'B'], ['italic', 'fmtItalic', 'I'], ['underline', 'fmtUnderline', 'U']].map(([key, label, text]) =>
+    toggle({ id: key, label: t(label), text, pressed: state[key], onToggle: () => change(key, !state[key]) }));
+  const hAligns = [['left', 'fmtAlignLeft', 'slides-alignLeft'], ['center', 'fmtAlignCenter', 'slides-alignCenter'], ['right', 'fmtAlignRight', 'slides-alignRight'], ['justify', 'fmtAlignJustify', 'common-alignJustify']];
+  const vAligns = [['top', 'fmtAlignTop', 'common-alignTop'], ['middle', 'fmtAlignMiddle', 'common-alignMiddle'], ['bottom', 'fmtAlignBottom', 'common-alignBottom']];
+
   const groups = {
+    textCompact: ({ state, t, change, options }) => {
+      const more = [['strike', 'fmtStrike'], ['sub', 'fmtSubscript'], ['super', 'fmtSuperscript']];
+      return [
+        ...textToggles({ state, t, change }),
+        iconMenu({ id: 'textMore', label: t('fmtMoreText'), icon: 'common-textMore', onPick: value => value === 'strike' ? change('strike', !state.strike, 'textMore') : change('script', state.script === value ? 'none' : value, 'textMore'),
+          options: more.map(([value, label]) => ({ value, label: t(label), selected: value === 'strike' ? !!state.strike : state.script === value })) }),
+        sizeCombo({ id: 'fontSize', label: t('fmtFontSize'), value: state.fontSize, sizes: options.fontSizes, ...options.fontSizeRange, onCommit: value => change('fontSize', value) }),
+        pick({ id: 'fontFamily', label: t('fmtFontFamily'), value: state.fontFamily, wide: true, options: options.fontFamilies.map(font => ({ value: font, label: font, selected: font === state.fontFamily, style: { fontFamily: font } })), onPick: value => change('fontFamily', value) }),
+        colorPick({ id: 'color', label: t('fmtTextColor'), value: state.color, t, onPick: value => change('color', value) })
+      ];
+    },
+    alignMenu: ({ state, t, change }) => {
+      const list = [...hAligns.map(([value, label, icon]) => ({ value: `align:${value}`, label: t(label), icon, selected: state.align === value })),
+        ...(state.valign !== undefined ? [{ separator: true }, ...vAligns.map(([value, label, icon]) => ({ value: `valign:${value}`, label: t(label), icon, selected: state.valign === value }))] : [])];
+      const current = hAligns.find(([value]) => value === state.align) || hAligns[0];
+      return [iconMenu({ id: 'alignMenu', label: t('fmtAlign'), icon: current[2], options: list, onPick: value => { const [key, next] = value.split(':'); change(key, next, 'alignMenu'); } })];
+    },
+    paragraphMenu: ({ state, t, change, options }) => {
+      const height = Number(state.lineHeight) || 1.2, near = options.lineHeights.reduce((a, b) => Math.abs(b - height) < Math.abs(a - height) ? b : a);
+      const list = [...(state.list !== undefined ? [['bulleted', 'fmtBulleted', 'graph-List'], ['numbered', 'fmtNumbered', 'graph-ListOrdered']].map(([value, label, icon]) => ({ value: `list:${value}`, label: t(label), icon, selected: state.list === value })).concat([{ separator: true }]) : []),
+        ...options.lineHeights.map(value => ({ value: `lineHeight:${value}`, label: String(value), icon: 'common-lineSpacingIncrease', selected: value === near }))];
+      const icon = state.list === 'numbered' ? 'graph-ListOrdered' : state.list === 'bulleted' ? 'graph-List' : 'common-lineSpacingIncrease';
+      return [iconMenu({ id: 'paragraphMenu', label: t('fmtParagraph'), icon, options: list, onPick: value => {
+        const [key, next] = value.split(':');
+        if (key === 'list') change('list', state.list === next ? 'none' : next, 'paragraphMenu'); else change('lineHeight', Number(next), 'paragraphMenu');
+      } })];
+    },
+    arrangeMenu: ({ state, t, action }) => [iconMenu({ id: 'arrangeMenu', label: t('fmtArrange'), icon: 'common-bringFront', onPick: value => action(value),
+      options: [{ value: 'bringToFront', label: t('bringToFront'), icon: 'common-bringFront' }, { value: 'sendToBack', label: t('sendToBack'), icon: 'common-sendBack' },
+        ...(state.canGroup !== undefined || state.canUngroup !== undefined ? [{ separator: true }, { value: 'group', label: t('fmtGroup'), icon: 'common-group', disabled: !state.canGroup }, { value: 'ungroup', label: t('fmtUngroup'), icon: 'common-ungroup', disabled: !state.canUngroup }] : [])] })],
     // The style of the paragraph at the selection; a mixed selection shows an empty value.
     blockStyle: ({ state, t, change, options }) => {
       const current = options.blockStyles.find(([value]) => value === state.blockStyle);
@@ -436,7 +488,7 @@ globalThis.EdukorsFormat = (() => {
       ...lineControls({ state, t, change, options }),
       colorPick({ id: 'fill', label: t('fmtFill'), icon: 'common-fill', value: state.fill, none: t('fmtNoFill'), t, onPick: value => change('fill', value) }),
       iconToggle({ id: 'shadow', label: t('fmtShadow'), icon: 'common-shadow', pressed: state.shadow, onToggle: () => change('shadow', !state.shadow) }),
-      iconToggle({ id: 'keepRatio', label: t('fmtKeepRatio'), icon: 'common-keepRatio', pressed: state.keepRatio, onToggle: () => change('keepRatio', !state.keepRatio) }),
+      ...(options.compact ? [] : [iconToggle({ id: 'keepRatio', label: t('fmtKeepRatio'), icon: 'common-keepRatio', pressed: state.keepRatio, onToggle: () => change('keepRatio', !state.keepRatio) })]),
       opacitySlider({ property: 'opacity', state, t, change, live })
     ],
     align: ({ state, t, change }) => [['left', 'fmtAlignLeft', 'slides-alignLeft'], ['center', 'fmtAlignCenter', 'slides-alignCenter'], ['right', 'fmtAlignRight', 'slides-alignRight'], ['justify', 'fmtAlignJustify', 'common-alignJustify']]
@@ -445,6 +497,9 @@ globalThis.EdukorsFormat = (() => {
       .map(([value, label, icon]) => iconToggle({ id: `valign-${value}`, label: t(label), icon, pressed: state.valign === value, onToggle: () => change('valign', value, `valign-${value}`) })),
     lists: ({ state, t, change }) => [['bulleted', 'fmtBulleted', 'graph-List'], ['numbered', 'fmtNumbered', 'graph-ListOrdered']]
       .map(([value, label, icon]) => iconToggle({ id: `list-${value}`, label: t(label), icon, pressed: state.list === value, onToggle: () => change('list', state.list === value ? 'none' : value, `list-${value}`) })),
+    lineSpacing: ({ state, t, change, options }) => [-1, 1].map(direction => sizeStepButton({ id: direction < 0 ? 'lineSpacingDecrease' : 'lineSpacingIncrease',
+      label: t(direction < 0 ? 'fmtLineSpacingDecrease' : 'fmtLineSpacingIncrease'), icon: direction < 0 ? 'common-lineSpacingDecrease' : 'common-lineSpacingIncrease',
+      value: Number(state.lineHeight) || 1.2, sizes: options.lineHeights, direction, ...options.lineHeightRange, onCommit: value => change('lineHeight', Math.round(value * 100) / 100) })),
     link: ({ state, t, change, action, options }) => [linkPopover({ state, t, change, action, options })],
     // Arrange: actions the app performs on the selected object's stacking order.
     arrange: ({ t, action }) => [
@@ -454,13 +509,13 @@ globalThis.EdukorsFormat = (() => {
     image: ({ state, t, change, action, live, options }) => [
       actionButton({ id: 'replaceImage', label: t('fmtReplaceImage'), icon: 'slides-image', onAction: () => action('replaceImage') }),
       iconToggle({ id: 'crop', label: t('fmtCrop'), icon: 'slides-crop', pressed: state.crop, onToggle: () => change('crop', !state.crop) }),
-      iconToggle({ id: 'keepRatio', label: t('fmtKeepRatio'), icon: 'common-keepRatio', pressed: state.keepRatio, onToggle: () => change('keepRatio', !state.keepRatio) }),
+      ...(options.compact ? [] : [iconToggle({ id: 'keepRatio', label: t('fmtKeepRatio'), icon: 'common-keepRatio', pressed: state.keepRatio, onToggle: () => change('keepRatio', !state.keepRatio) })]),
       ...lineControls({ state, t, change, options }),
       iconToggle({ id: 'shadow', label: t('fmtShadow'), icon: 'common-shadow', pressed: state.shadow, onToggle: () => change('shadow', !state.shadow) }),
       opacitySlider({ property: 'imageOpacity', state, t, change, live })
     ]
   };
-  const groupLabels = { table: 'fmtTable', blockStyle: 'fmtBlockStyle', arrange: 'fmtArrange', text: 'fmtText', shape: 'fmtShape', align: 'fmtAlign', valign: 'fmtVAlign', lists: 'fmtLists', link: 'fmtLink', image: 'fmtImage' };
+  const groupLabels = { textCompact: 'fmtText', alignMenu: 'fmtAlign', paragraphMenu: 'fmtParagraph', arrangeMenu: 'fmtArrange', table: 'fmtTable', blockStyle: 'fmtBlockStyle', arrange: 'fmtArrange', text: 'fmtText', shape: 'fmtShape', align: 'fmtAlign', valign: 'fmtVAlign', lists: 'fmtLists', lineSpacing: 'fmtLineSpacing', link: 'fmtLink', image: 'fmtImage' };
 
   // Renders the requested groups into `container`, separated, and keeps focus on the control that changed.
   function render(container, { groups: names, state, t, onChange, options = {} }) {

@@ -541,6 +541,21 @@
     "name": "bringFront",
     "body": "<path d=\"M8 15H4.5A1.5 1.5 0 0 1 3 13.5v-9A1.5 1.5 0 0 1 4.5 3h9A1.5 1.5 0 0 1 15 4.5V8\" stroke-dasharray=\"1.5 2.5\"/><rect x=\"8\" y=\"8\" width=\"13\" height=\"13\" rx=\"1.5\"/><path d=\"M11.5 12.5h6M11.5 16.5h6\"/>"
   },
+  "common-group": {
+    "source": "Common",
+    "name": "group",
+    "body": "<rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\" stroke-dasharray=\"2 2.5\"/><rect x=\"6.5\" y=\"6.5\" width=\"6.5\" height=\"6.5\" rx=\"1\"/><rect x=\"11\" y=\"11\" width=\"6.5\" height=\"6.5\" rx=\"1\"/>"
+  },
+  "common-ungroup": {
+    "source": "Common",
+    "name": "ungroup",
+    "body": "<rect x=\"3\" y=\"3\" width=\"8\" height=\"8\" rx=\"1.5\"/><rect x=\"13\" y=\"13\" width=\"8\" height=\"8\" rx=\"1.5\"/><path d=\"M15 4h4.5a1.5 1.5 0 0 1 1.5 1.5V10M9 20H4.5A1.5 1.5 0 0 1 3 18.5V14\" stroke-dasharray=\"1.5 2.5\"/>"
+  },
+  "common-textMore": {
+    "source": "Common",
+    "name": "textMore",
+    "body": "<path d=\"M4 20 9.5 5h1L16 20M6.2 14h7.6\"/><path d=\"M3 12h11\"/><circle cx=\"18\" cy=\"18.5\" r=\".6\" fill=\"currentColor\"/><circle cx=\"20.5\" cy=\"18.5\" r=\".6\" fill=\"currentColor\"/>"
+  },
   "common-sendBack": {
     "source": "Common",
     "name": "sendBack",
@@ -580,6 +595,16 @@
     "source": "Common",
     "name": "fontDecrease",
     "body": "<path d=\"M3 19 8.5 5 14 19M5.2 14h6.6\"/><path d=\"M18.5 5v9M15.5 11l3 3 3-3\"/>"
+  },
+  "common-lineSpacingIncrease": {
+    "source": "Common",
+    "name": "lineSpacingIncrease",
+    "body": "<path d=\"M11 6h10M11 12h10M11 18h10\"/><path d=\"M5 4v16M2.5 6.5 5 4l2.5 2.5M2.5 17.5 5 20l2.5-2.5\"/>"
+  },
+  "common-lineSpacingDecrease": {
+    "source": "Common",
+    "name": "lineSpacingDecrease",
+    "body": "<path d=\"M11 6h10M11 12h10M11 18h10\"/><path d=\"M5 3v6M5 15v6M2.5 6.5 5 9l2.5-2.5M2.5 17.5 5 15l2.5 2.5\"/>"
   }
 };
   const aliases = {"new": "graph-NewFile", "open": "graph-Open", "recent": "graph-History", "import": "common-import", "save": "graph-Save", "export": "slides-export", "reveal": "slides-reveal", "settings": "graph-Settings", "help": "slides-help"};
