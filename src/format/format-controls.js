@@ -9,6 +9,8 @@
 //   link:   popover with address (http, https, mailto) and a Create QR code button (reported as the `createQr` action with the address); apply and remove
 //   image:  replace (an action the app handles), crop toggle, keep proportions, border (line width, style, color), shadow, opacity
 //   arrange: bring to front, send to back (actions the app handles)
+//   line:   a line object: width, style and color of the line, and the look of its start and end (lineStart, lineEnd:
+//           one of options.lineEnds — none, arrow, open, dot)
 // Compact groups (dropdowns, for narrow bars; an app picks them instead of the ones above):
 //   textCompact: bold, italic, underline, a menu with strikethrough, subscript and superscript, font size, family, color
 //   alignMenu: one menu with left, center, right, justify and (when state.valign is set) top, middle, bottom
@@ -16,7 +18,9 @@
 //   arrangeMenu: one menu with bring to front, send to back and, when state.canGroup/canUngroup is set, group and ungroup
 //   (actions group and ungroup); options.compact also leaves keepRatio out of shape and image
 //   table: a menu of table actions (rows, columns, merge, split, header row, delete), reported as tableAction, and the
-//          cells' fill (cellFill); the app may pass its own actions as options.tableActions
+//          cells' fill (cellFill) and, when the app gives state.borderStyle, the cells' borders (borderWidth, borderStyle
+//          with 'none' for no borders, borderColor) and, with state.tableShadow, the table's shadow (tableShadow); the app may pass its own actions as options.tableActions (also with fmtSelectRow,
+//          fmtSelectColumn, fmtDistributeRows and fmtDistributeColumns, which the default list leaves out)
 //   blockStyle: the paragraph's style (normal, headings 1–3, quote, code; the app may pass its own list as options.blockStyles)
 // The library only renders controls and reports changes: onChange(property, value). The app applies them to its content
 // and passes the selection's current values back in `state`. Buttons and menus never take the focus on pointer down,
@@ -32,6 +36,7 @@ globalThis.EdukorsFormat = (() => {
     fontFamilies: ['Arial', 'Georgia', 'Times New Roman', 'Verdana', 'Trebuchet MS', 'Courier New'],
     lineWidths: [0, 1, 2, 4, 8],
     lineStyles: ['solid', 'dashed', 'dotted'],
+    lineEnds: ['none', 'arrow', 'open', 'dot'],
     // Actions of the table group: the value reported as tableAction and the translation key of its name.
     // null separates groups: rows, columns, deleting rows and columns, merging, the header row, deleting the table.
     tableActions: [['addRowBefore', 'fmtRowAbove'], ['addRowAfter', 'fmtRowBelow'], null, ['addColumnBefore', 'fmtColumnLeft'], ['addColumnAfter', 'fmtColumnRight'], null,
@@ -41,6 +46,10 @@ globalThis.EdukorsFormat = (() => {
     // Limits for typed sizes. Typed values are rounded to `step` and clamped; invalid input restores the previous value.
     fontSizeRange: { min: 1, max: 400, step: 1 },
     lineWidthRange: { min: 0, max: 50, step: 0.5 },
+    // The sliders cover the sizes used most (a typed value may still go to the limits above), so one step is a few
+    // pixels of slider: from 28 to 32 is an easy move.
+    fontSizeSlider: { sliderMin: 8, sliderMax: 96 },
+    lineWidthSlider: { sliderMin: 0, sliderMax: 20 },
     // Line spacing steps (multiples of the font size) and the limits beyond them.
     lineHeights: [0.9, 1, 1.15, 1.25, 1.5, 1.75, 2, 2.5, 3],
     lineHeightRange: { min: 0.5, max: 5, step: 0.25 }
@@ -353,7 +362,7 @@ globalThis.EdukorsFormat = (() => {
 
   // Size combo box: a typed number (Enter or leaving the field applies) plus a menu of preset sizes.
   // Typing needs the focus, so an app must keep its text selection while the field is being edited.
-  function sizeCombo({ id, label, value, sizes, unit = '', min = 0, max = 999, step = 1, onCommit, icon }) {
+  function sizeCombo({ id, label, value, sizes, unit = '', min = 0, max = 999, step = 1, sliderMin = min, sliderMax = max, onCommit, icon }) {
     const input = el('input', { type: 'text', inputMode: 'decimal', autocomplete: 'off', spellcheck: false, class: 'combo-input', value: String(value), 'aria-label': unit ? `${label} (${unit})` : label, 'data-control': id });
     const commit = () => {
       const typed = Number(input.value.replace(',', '.').replace(/px$/i, '').trim());
@@ -369,7 +378,7 @@ globalThis.EdukorsFormat = (() => {
     });
     const trigger = el('button', { type: 'button', class: 'pick-button', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', 'aria-label': label, 'data-control': `${id}-menu` }, [el('span'), el('span', { class: 'pick-chevron', 'aria-hidden': 'true' })]);
     trigger.addEventListener('mousedown', keep);
-    const menu = sliderPopover({ label, min, max, step, value, unit, trigger, onInput: next => { input.value = String(next); }, onCommit: next => { if (next !== value) onCommit(next); } });
+    const menu = sliderPopover({ label, min: Math.max(min, sliderMin), max: Math.min(max, sliderMax), step, value, unit, trigger, onInput: next => { input.value = String(next); }, onCommit: next => { if (next !== value) onCommit(next); } });
     menu.classList.add('combo-menu');
     const field = el('span', { class: 'combo-field' }, [...(icon ? [iconNode(icon)] : []), input]);
     if (unit) field.append(el('span', { class: 'combo-unit', 'aria-hidden': 'true', text: unit }));
@@ -408,11 +417,20 @@ globalThis.EdukorsFormat = (() => {
   // Border line (width, style, color), shared by shapes and images.
   function lineControls({ state, t, change, options }) {
     return [
-      sizeCombo({ id: 'lineWidth', label: t('fmtLineWidth'), icon: 'common-lineWidth', value: state.lineWidth, sizes: options.lineWidths, unit: 'px', ...options.lineWidthRange, onCommit: value => change('lineWidth', value) }),
+      sizeCombo({ id: 'lineWidth', label: t('fmtLineWidth'), icon: 'common-lineWidth', value: state.lineWidth, sizes: options.lineWidths, unit: 'px', ...options.lineWidthRange, ...options.lineWidthSlider, onCommit: value => change('lineWidth', value) }),
       pick({ id: 'lineStyle', label: t('fmtLineStyle'), value: lineSample(state.lineStyle), options: options.lineStyles.map(style => ({ value: style, label: lineSample(style), title: t(`fmt${style[0].toUpperCase()}${style.slice(1)}`), selected: style === state.lineStyle })), onPick: value => change('lineStyle', value) }),
       colorPick({ id: 'lineColor', label: t('fmtLineColor'), icon: 'graph-Edit', value: state.lineColor, t, onPick: value => change('lineColor', value) })
     ];
   }
+
+  // The end of a line (start points left, end points right) as drawn in the line end menus.
+  function lineEndSample(end, side) {
+    const tip = { none: '', arrow: '<path d="M30 0 40 4 30 8Z" fill="currentColor" stroke="none"/>', open: '<path d="M32 0.5 39 4 32 7.5" fill="none"/>', dot: '<circle cx="36" cy="4" r="3" fill="currentColor" stroke="none"/>' }[end] ?? '';
+    const stop = end === 'none' ? 38 : end === 'open' ? 38 : 33;
+    const svg = `<svg class="line-sample" viewBox="0 0 40 8" width="40" height="8" aria-hidden="true"${side === 'start' ? ' style="transform:scaleX(-1)"' : ''}><g stroke="currentColor" stroke-width="2" stroke-linecap="${end === 'none' ? 'butt' : 'round'}"><line x1="2" y1="4" x2="${stop}" y2="4"/>${tip}</g></svg>`;
+    return document.createRange().createContextualFragment(svg);
+  }
+  const endNames = { none: 'fmtEndNone', arrow: 'fmtEndArrow', open: 'fmtEndOpen', dot: 'fmtEndDot' };
 
   // A menu whose button shows an icon (the current choice) and whose options are toggles or actions.
   const iconMenu = ({ id, label, icon, options, onPick }) => {
@@ -432,7 +450,7 @@ globalThis.EdukorsFormat = (() => {
         ...textToggles({ state, t, change }),
         iconMenu({ id: 'textMore', label: t('fmtMoreText'), icon: 'common-textMore', onPick: value => value === 'strike' ? change('strike', !state.strike, 'textMore') : change('script', state.script === value ? 'none' : value, 'textMore'),
           options: more.map(([value, label]) => ({ value, label: t(label), selected: value === 'strike' ? !!state.strike : state.script === value })) }),
-        sizeCombo({ id: 'fontSize', label: t('fmtFontSize'), value: state.fontSize, sizes: options.fontSizes, ...options.fontSizeRange, onCommit: value => change('fontSize', value) }),
+        sizeCombo({ id: 'fontSize', label: t('fmtFontSize'), value: state.fontSize, sizes: options.fontSizes, ...options.fontSizeRange, ...options.fontSizeSlider, onCommit: value => change('fontSize', value) }),
         pick({ id: 'fontFamily', label: t('fmtFontFamily'), value: state.fontFamily, wide: true, options: options.fontFamilies.map(font => ({ value: font, label: font, selected: font === state.fontFamily, style: { fontFamily: font } })), onPick: value => change('fontFamily', value) }),
         colorPick({ id: 'color', label: t('fmtTextColor'), value: state.color, t, onPick: value => change('color', value) })
       ];
@@ -465,7 +483,16 @@ globalThis.EdukorsFormat = (() => {
     table: ({ state, t, change, options }) => [
       pick({ id: 'tableAction', label: t('fmtTable'), icon: 'common-table', value: t('fmtTable'), wide: true,
         options: options.tableActions.map(entry => (entry ? { value: entry[0], label: t(entry[1]), selected: false } : { separator: true })), onPick: value => change('tableAction', value) }),
-      colorPick({ id: 'cellFill', label: t('fmtCellFill'), icon: 'common-fill', value: state.cellFill || 'transparent', none: t('fmtNoFill'), t, onPick: value => change('cellFill', value) })
+      colorPick({ id: 'cellFill', label: t('fmtCellFill'), icon: 'common-fill', value: state.cellFill || 'transparent', none: t('fmtNoFill'), t, onPick: value => change('cellFill', value) }),
+      // Cell borders (width, style, color; the style "none" removes them), only when the app gives state.borderStyle.
+      ...(state.borderStyle === undefined ? [] : [
+        sizeCombo({ id: 'borderWidth', label: t('fmtBorderWidth'), icon: 'common-lineWidth', value: state.borderWidth, sizes: options.lineWidths, unit: 'px', ...options.lineWidthRange, ...options.lineWidthSlider, onCommit: value => change('borderWidth', value) }),
+        pick({ id: 'borderStyle', label: t('fmtBorderStyle'), value: state.borderStyle === 'none' ? t('fmtNoBorder') : lineSample(state.borderStyle),
+          options: [...options.lineStyles, 'none'].map(style => ({ value: style, label: style === 'none' ? t('fmtNoBorder') : lineSample(style), title: style === 'none' ? t('fmtNoBorder') : t(`fmt${style[0].toUpperCase()}${style.slice(1)}`), selected: style === state.borderStyle })), onPick: value => change('borderStyle', value) }),
+        colorPick({ id: 'borderColor', label: t('fmtBorderColor'), icon: 'graph-Edit', value: state.borderColor || '#9aa5b8', t, onPick: value => change('borderColor', value) })
+      ]),
+      // The whole table's shadow, only when the app gives state.tableShadow.
+      ...(state.tableShadow === undefined ? [] : [iconToggle({ id: 'tableShadow', label: t('fmtShadow'), icon: 'common-shadow', pressed: !!state.tableShadow, onToggle: () => change('tableShadow', !state.tableShadow) })])
     ],
     text: ({ state, t, change, options }) => [
       ...[['bold', 'fmtBold', 'B'], ['italic', 'fmtItalic', 'I'], ['underline', 'fmtUnderline', 'U'], ['strike', 'fmtStrike', 'S']].map(([key, label, text]) =>
@@ -476,7 +503,7 @@ globalThis.EdukorsFormat = (() => {
         button.firstChild.append(el(value === 'sub' ? 'sub' : 'sup', { text: '2' }));
         return button;
       }),
-      sizeCombo({ id: 'fontSize', label: t('fmtFontSize'), value: state.fontSize, sizes: options.fontSizes, ...options.fontSizeRange, onCommit: value => change('fontSize', value) }),
+      sizeCombo({ id: 'fontSize', label: t('fmtFontSize'), value: state.fontSize, sizes: options.fontSizes, ...options.fontSizeRange, ...options.fontSizeSlider, onCommit: value => change('fontSize', value) }),
       el('div', { class: 'step-pair' }, [
         sizeStepButton({ id: 'fontDecrease', label: t('fmtFontDecrease'), icon: 'common-fontDecrease', value: state.fontSize, sizes: options.fontSizes, direction: -1, ...options.fontSizeRange, onCommit: value => change('fontSize', value) }),
         sizeStepButton({ id: 'fontIncrease', label: t('fmtFontIncrease'), icon: 'common-fontIncrease', value: state.fontSize, sizes: options.fontSizes, direction: 1, ...options.fontSizeRange, onCommit: value => change('fontSize', value) })
@@ -501,6 +528,14 @@ globalThis.EdukorsFormat = (() => {
       label: t(direction < 0 ? 'fmtLineSpacingDecrease' : 'fmtLineSpacingIncrease'), icon: direction < 0 ? 'common-lineSpacingDecrease' : 'common-lineSpacingIncrease',
       value: Number(state.lineHeight) || 1.2, sizes: options.lineHeights, direction, ...options.lineHeightRange, onCommit: value => change('lineHeight', Math.round(value * 100) / 100) })),
     link: ({ state, t, change, action, options }) => [linkPopover({ state, t, change, action, options })],
+    line: ({ state, t, change, options }) => [
+      ...lineControls({ state, t, change, options }),
+      ...['start', 'end'].map(side => {
+        const property = side === 'start' ? 'lineStart' : 'lineEnd', current = state[property] || 'none';
+        return pick({ id: property, label: t(side === 'start' ? 'fmtLineStart' : 'fmtLineEnd'), value: lineEndSample(current, side),
+          options: options.lineEnds.map(end => ({ value: end, label: lineEndSample(end, side), title: t(endNames[end]), selected: end === current })), onPick: value => change(property, value) });
+      })
+    ],
     // Arrange: actions the app performs on the selected object's stacking order.
     arrange: ({ t, action }) => [
       actionButton({ id: 'bringToFront', label: t('bringToFront'), icon: 'common-bringFront', onAction: () => action('bringToFront') }),
@@ -515,7 +550,7 @@ globalThis.EdukorsFormat = (() => {
       opacitySlider({ property: 'imageOpacity', state, t, change, live })
     ]
   };
-  const groupLabels = { textCompact: 'fmtText', alignMenu: 'fmtAlign', paragraphMenu: 'fmtParagraph', arrangeMenu: 'fmtArrange', table: 'fmtTable', blockStyle: 'fmtBlockStyle', arrange: 'fmtArrange', text: 'fmtText', shape: 'fmtShape', align: 'fmtAlign', valign: 'fmtVAlign', lists: 'fmtLists', lineSpacing: 'fmtLineSpacing', link: 'fmtLink', image: 'fmtImage' };
+  const groupLabels = { textCompact: 'fmtText', alignMenu: 'fmtAlign', paragraphMenu: 'fmtParagraph', arrangeMenu: 'fmtArrange', table: 'fmtTable', blockStyle: 'fmtBlockStyle', arrange: 'fmtArrange', text: 'fmtText', shape: 'fmtShape', align: 'fmtAlign', valign: 'fmtVAlign', lists: 'fmtLists', lineSpacing: 'fmtLineSpacing', link: 'fmtLink', image: 'fmtImage', line: 'fmtLine' };
 
   // Renders the requested groups into `container`, separated, and keeps focus on the control that changed.
   function render(container, { groups: names, state, t, onChange, options = {} }) {

@@ -100,7 +100,7 @@ ${sidebar}      <main class="workspace" aria-label="No documents open">
   </dialog>`);
 
   const common = [
-    'icons/icons.js', 'i18n/translations.js', 'markdown/markdown.js', 'qr/qr.js', 'shapes/shapes.js', 'format/format-controls.js',
+    'icons/icons.js', 'i18n/translations.js', 'markdown/markdown.js', 'qr/qr.js', 'shapes/shapes.js', 'tables/tables.js', 'format/format-controls.js',
     'menu/context-menu.js', 'files/file-dialogs.js', 'package/package.js',
     'shell/shell.js', 'shell/desktop-window.js', 'shell/settings.js', 'shell/help.js', 'shell/documents.js', 'shell/files.js', 'shell/panels.js',
     'ai/ui/ai-host.js', 'ai/ui/ai-ui.js', 'ai/ui/ai-store.js', 'ai/ui/ai-conversations.js', 'ai/ui/ai-settings.js', 'ai/ui/ai-assistant.js'

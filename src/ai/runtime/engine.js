@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { mkdir, realpath, rm } from "node:fs/promises";
+import { mkdir, realpath, rm, stat } from "node:fs/promises";
 import { join, relative, isAbsolute } from "node:path";
 import { arch, platform } from "node:os";
 import { AiError, toAiError } from "./errors.js";
@@ -237,8 +237,10 @@ export class AiRuntime {
         // Files attached to requests: written by the library, readable (never writable) by the agent in a workspace.
         const attachmentsDir = join(workDir, "attachments");
         await mkdir(attachmentsDir, { recursive: true, mode: 0o700 });
+        // The skills folder too: a skill's instructions point to its own guides, examples, and scripts.
+        const skillsRead = input.skillsDir && input.workspace && (await stat(input.skillsDir).then((s) => s.isDirectory(), () => false)) ? [input.skillsDir] : [];
         const workspace = input.workspace
-            ? await resolveWorkspace({ ...input.workspace, readDirs: [...(input.workspace.readDirs ?? []), attachmentsDir] }, capabilities, [await realpath(libraryDir).catch(() => libraryDir)])
+            ? await resolveWorkspace({ ...input.workspace, readDirs: [...(input.workspace.readDirs ?? []), attachmentsDir, ...skillsRead] }, capabilities, [await realpath(libraryDir).catch(() => libraryDir)])
             : undefined;
         const sessionId = randomUUID();
         const log = this.diagnostics.scoped(`session:${sessionId.slice(0, 8)}`);

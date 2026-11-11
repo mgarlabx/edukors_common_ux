@@ -73,6 +73,7 @@ Apps built on Common today: the Text Editor (`mgarlabx/edukors_text_editor`) and
 | Formatting controls (block style, text, shape, alignment, lists, line spacing, link, image, arrange; compact dropdown groups for narrow bars: textCompact, alignMenu, paragraphMenu, arrangeMenu) | `src/format/format-controls.js` | `EdukorsFormat.render(container, { groups, state, t, onChange, options })`; the app applies the changes and passes the selection's values back as `state` |
 | List markers (bullets and numbers with the look of their item's text) | `src/format/list-markers.js` | `EdukorsListMarkers.sync(root)` after editing a list (before saving its HTML) and `EdukorsListMarkers.css` in the document that shows it; `sync` is self-contained, so it can be injected into a frame |
 | Shapes catalog and picker | `src/shapes/shapes.js` | `EdukorsShapes.svg(style, width, height)` draws a shape as standalone SVG |
+| Table size picker | `src/tables/tables.js` | `EdukorsTables.pick({ x, y, t, onPick(rows, cols), restoreFocus })` for Insert table |
 | Context menu | `src/menu/context-menu.js` | `EdukorsMenus.pressIn(iframe)` closes open menus for a press inside an iframe |
 | Icons | `src/icons/` | [Icon library](src/icons/README.md); browse them in `demo/icons.html` |
 | Markdown renderer (Help texts) | `src/markdown/markdown.js` | Builds DOM nodes, not HTML strings; links limited to http, https, mailto |

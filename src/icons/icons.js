@@ -541,6 +541,11 @@
     "name": "bringFront",
     "body": "<path d=\"M8 15H4.5A1.5 1.5 0 0 1 3 13.5v-9A1.5 1.5 0 0 1 4.5 3h9A1.5 1.5 0 0 1 15 4.5V8\" stroke-dasharray=\"1.5 2.5\"/><rect x=\"8\" y=\"8\" width=\"13\" height=\"13\" rx=\"1.5\"/><path d=\"M11.5 12.5h6M11.5 16.5h6\"/>"
   },
+  "common-line": {
+    "source": "Common",
+    "name": "line",
+    "body": "<path d=\"M4.5 19.5 19.5 4.5\"/><circle cx=\"4.5\" cy=\"19.5\" r=\"1.5\"/><path d=\"M13.5 4.5h6v6\"/>"
+  },
   "common-group": {
     "source": "Common",
     "name": "group",

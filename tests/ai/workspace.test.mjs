@@ -50,7 +50,7 @@ var __disposeResources = (this && this.__disposeResources) || (function (Suppres
     var e = new Error(message);
     return e.name = "SuppressedError", e.error = error, e.suppressed = suppressed, e;
 });
-import { existsSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { mkdir, readFile, realpath, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -186,6 +186,33 @@ describe("workspace: Claude", () => {
             expect(refused.message).toMatch(/belongs to the application/);
             const read = await options.canUseTool("Read", { file_path: join(dir, "media", "x.svg") }, {});
             expect(read?.behavior).toBe("allow");
+        }
+        finally {
+            await ai.dispose();
+        }
+    });
+});
+describe("workspace: the skills folder", () => {
+    it("is readable, never writable, so a skill can open its own guides and examples", async () => {
+        const fake = fakeClaudeSdk();
+        const ai = createAiRuntime({ appId: "slides", dataDir: await tempDir(), providers: [createClaudeProvider({ executable: FAKE_CLAUDE, loadSdk: fake.loadSdk, platform: "win32" })] });
+        try {
+            const account = await ai.createAccount({ providerId: "claude" });
+            await ai.connectAccount(account.id);
+            const dir = await deck();
+            const skills = await realpath(await tempDir());
+            mkdirSync(join(skills, "style", "examples"), { recursive: true });
+            writeFileSync(join(skills, "style", "SKILL.md"), "---\nname: style\ndescription: Style.\n---\nSee examples/.\n");
+            await ai.openSession({ accountId: account.id, documentId: "deck", workspace: { dir, protect: ["slides"] }, skillsDir: skills });
+            const options = fake.calls.at(-1);
+            expect(options.additionalDirectories).toContain(skills);
+            expect((await options.canUseTool("Read", { file_path: join(skills, "style", "examples", "a.svg") }, {})).behavior).toBe("allow");
+            const write = await options.canUseTool("Write", { file_path: join(skills, "style", "SKILL.md") }, {});
+            expect(write.behavior).toBe("deny");
+            expect(write.message).toMatch(/only in the working folder/);
+            // A skills folder that does not exist yet is simply left out.
+            await ai.openSession({ accountId: account.id, documentId: "deck2", workspace: { dir, protect: ["slides"] }, skillsDir: join(skills, "none") });
+            expect(fake.calls.at(-1).additionalDirectories).toEqual([expect.stringContaining("attachments")]);
         }
         finally {
             await ai.dispose();
