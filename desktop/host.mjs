@@ -25,7 +25,7 @@ import { bundledProviders } from "../src/ai/runtime/providers.js";
 import { defaultDataDir } from "../src/ai/runtime/platform/paths.js";
 import { createHostDispatcher } from "../src/ai/runtime/host/dispatcher.js";
 import { createAppMethods } from "../src/ai/host/app-methods.js";
-import { startUpdateChecks, updatesOf } from "./updates.mjs";
+import { installerKind, startAutoUpdates, startUpdateChecks, updatesOf } from "./updates.mjs";
 import { FileError, createRecentList, fileExists, readDocumentFile, revealablePath, targetFile, writeFileSafely } from "./files-core.mjs";
 
 
@@ -524,15 +524,29 @@ export function startDesktopApp(options) {
 
   // Updates (desktop/updates.mjs): the latest release of the repository the app names in package.json ("edukors":
   // { "updates": "owner/repo" }), told to every window. Common names none, so its own demo never checks.
-  function checkForUpdates() {
+  // macOS, Windows, and AppImages update inside the app (electron-updater); the .deb, and any failure of the updater,
+  // get the download link instead.
+  let installUpdate = null;
+  async function checkForUpdates() {
     if (!app.isPackaged || process.windowsStore || process.env.EDUKORS_NO_UPDATES || HIDDEN) return;
     const where = updatesOf(JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")));
     if (!where) return;
-    startUpdateChecks({
-      current: app.getVersion(), ...where, fetch: (url, options) => net.fetch(url, options), log: (message) => log("warn", message),
-      notify: (update) => { for (const window of BrowserWindow.getAllWindows()) window.webContents.send("edukors:app:update", update); },
-    });
+    const warn = (message) => log("warn", message);
+    const notify = (update) => { for (const window of BrowserWindow.getAllWindows()) window.webContents.send("edukors:app:update", update); };
+    let links = null;
+    const startLinks = (delayMs) => startUpdateChecks({ current: app.getVersion(), ...where, fetch: (url, options) => net.fetch(url, options), log: warn, notify, delayMs });
+    if (installerKind() === "deb") { startLinks(); return; }
+    try {
+      const updater = await import("electron-updater");
+      const auto = startAutoUpdates({
+        updater: updater.autoUpdater ?? updater.default.autoUpdater, ...where, notify, log: warn,
+        // The first failure starts the download-link checks (now, then every few hours); later ones check again now.
+        fallback: () => { if (links) void links.check(); else links = startLinks(0); },
+      });
+      installUpdate = auto.install;
+    } catch (error) { warn(`updater unavailable: ${error?.message ?? error}`); startLinks(); }
   }
+  ipcMain.on("edukors:app:install-update", (event) => { if (trusted(event)) installUpdate?.(); });
 
   // ---------- Title bar ----------
   // The page's title bar is the window's: the system's own title bar is hidden and its real buttons sit over the page.
@@ -597,7 +611,7 @@ export function startDesktopApp(options) {
   app.whenReady().then(() => {
     buildMenu();
     createWindow();
-    checkForUpdates();
+    void checkForUpdates();
     app.on("activate", () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
   });
   app.on("window-all-closed", () => { if (process.platform !== "darwin") app.quit(); });

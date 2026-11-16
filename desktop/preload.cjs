@@ -71,7 +71,8 @@ const appBridge = {
   terms: () => ipcRenderer.invoke("edukors:app:terms"), // { accepted: version | null }
   acceptTerms: (version) => ipcRenderer.invoke("edukors:app:accept-terms", { version }),
   quit: () => ipcRenderer.send("edukors:app:quit"),
-  onUpdate: (fn) => { updateListener = typeof fn === "function" ? fn : null; }, // { version, url }
+  onUpdate: (fn) => { updateListener = typeof fn === "function" ? fn : null; }, // { version, url } or { version, ready: true }
+  installUpdate: () => ipcRenderer.send("edukors:app:install-update"), // restarts into the downloaded version
 };
 
 contextBridge.exposeInMainWorld("EdukorsDesktop", {

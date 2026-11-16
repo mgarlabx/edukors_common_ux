@@ -2,15 +2,20 @@
 // - Terms of use: until the person accepts the current version (EdukorsAppConfig.termsVersion), a modal shows the
 //   app's terms (help.termsOfUse) with Decline (quits) and Accept. It has no close button and ignores Escape. Bump
 //   termsVersion when the terms change, and everyone is asked again.
-// - Updates: when the host finds a newer release (desktop/updates.mjs), a notice offers to open its download page.
+// - Updates (desktop/updates.mjs): once a newer version has downloaded in the background, a notice offers to restart
+//   into it (it is installed on the next quit anyway); where the app cannot update itself, the notice offers this
+//   system's installer instead (or the release page when it has none).
 (() => {
   const host = globalThis.EdukorsDesktop?.app;
   if (!host) return;
   const t = key => (EdukorsLanguages[document.documentElement.lang] || EdukorsLanguages.en).messages[key] || EdukorsLanguages.en.messages[key];
   const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, name) => values[name] ?? '');
 
-  host.onUpdate(({ version, url }) => {
-    EdukorsFileDialogs.toast({ t, message: fill(t('updateAvailable'), { version }), action: { label: t('updateDownload'), onClick: () => window.open(url, '_blank') }, duration: 30000 });
+  host.onUpdate(({ version, url, ready }) => {
+    const action = ready
+      ? { label: t('updateRestart'), onClick: () => host.installUpdate() }
+      : { label: t('updateDownload'), onClick: () => window.open(url, '_blank') };
+    EdukorsFileDialogs.toast({ t, message: fill(t(ready ? 'updateReady' : 'updateAvailable'), { version }), action, duration: ready ? 60000 : 30000 });
   });
 
   async function askTerms() {
