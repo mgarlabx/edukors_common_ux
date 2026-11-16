@@ -9,7 +9,7 @@ Imported on 2026-11-01 without changing the original path geometry:
 - `edukors_graph_editor/src/ui/icons.tsx`: 53 icons.
 - `edukors_slides_editor/src/ui/App.tsx`, the `icons` map: 46 icons.
 
-`common-alignJustify`, `common-alignTop`, `common-alignMiddle`, `common-alignBottom`, `common-eyedropper`, `common-bringFront`, `common-sendBack`, `common-fontIncrease`, `common-fontDecrease`, and `common-interface` (Settings → Interface) were drawn in Common on 2026-11-01, matching the Slides alignment icons, because neither source had them.
+`common-alignJustify`, `common-alignTop`, `common-alignMiddle`, `common-alignBottom`, `common-eyedropper`, `common-bringFront`, `common-sendBack`, `common-fontIncrease`, `common-fontDecrease`, and `common-interface` (Settings → Interface) were drawn in Common on 2026-11-01, matching the Slides alignment icons, because neither source had them. `common-star` and `common-starFilled` (favorite conversations in the AI history) were drawn in Common on 2026-11-16.
 
 Source-prefixed identifiers preserve variants for visual comparison. Similar icons have not been silently discarded. These are local snapshots; no runtime dependency on either legacy repository exists. Future edits belong here. Legacy repositories have not been modified.
 

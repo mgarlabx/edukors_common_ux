@@ -398,7 +398,7 @@ globalThis.EdukorsAiAssistant = (() => {
 
   // ---------- Conversations ----------
   const newId = () => crypto.randomUUID();
-  const blank = () => ({ id: newId(), sessionId: null, accountId: null, resumeId: null, items: [], running: null, activity: null, opening: false, started: 0, tokens: { input: 0, output: 0, cached: 0, known: false }, updated: null, attachments: [], picks: [], allowedServers: new Set() });
+  const blank = () => ({ id: newId(), sessionId: null, accountId: null, resumeId: null, items: [], running: null, activity: null, opening: false, started: 0, tokens: { input: 0, output: 0, cached: 0, known: false }, updated: null, title: '', favorite: false, attachments: [], picks: [], allowedServers: new Set() });
   function stateOf(doc) {
     const id = app.documentId(doc);
     documents.set(id, doc);
@@ -407,7 +407,7 @@ globalThis.EdukorsAiAssistant = (() => {
   }
   const current = () => (activeDoc ? stateOf(activeDoc).current : null);
   const stateOfConversation = conv => [...states.values()].find(state => state.current === conv || state.history.includes(conv));
-  const conversationTitle = conv => conv.items.find(item => item.kind === 'user')?.text.split('\n')[0].slice(0, 80) || t('aiUntitledConversation');
+  const conversationTitle = conv => conv.title || conv.items.find(item => item.kind === 'user')?.text.split('\n')[0].slice(0, 80) || t('aiUntitledConversation');
   const push = (conv, item) => { conv.items.push(item); if (conv === current()) renderThread(); return item; };
 
   // ---------- Changes to save ----------
@@ -448,7 +448,7 @@ globalThis.EdukorsAiAssistant = (() => {
   function archive(state) {
     const conv = state.current;
     closeSession(conv);
-    if (conv.items.some(item => item.kind === 'user')) state.history = [conv, ...state.history.filter(c => c !== conv)].slice(0, 40);
+    if (conv.items.some(item => item.kind === 'user')) state.history = EdukorsAiConversations.keep([conv, ...state.history.filter(c => c !== conv)]);
     state.current = blank();
   }
 
@@ -480,6 +480,47 @@ globalThis.EdukorsAiAssistant = (() => {
     if (!confirm(t('aiDeleteConversationConfirm'))) return;
     state.history = state.history.filter(c => c.id !== id);
     render();
+  }
+
+  // Favorites are listed first in the history and are kept when the document has too many conversations. A name
+  // given by the user replaces the first request as the conversation's title; an empty name gives that back. Neither
+  // changes when the conversation was last used, but both are saved with the document (so they are unsaved changes).
+  const historyConversation = id => (activeDoc ? stateOf(activeDoc).history.find(c => c.id === id) : null);
+  function toggleFavorite(id) {
+    const conv = historyConversation(id);
+    if (!conv) return;
+    conv.favorite = !conv.favorite;
+    renderHistory();
+    historyList.querySelector(`[data-favorite="${CSS.escape(id)}"]`)?.focus();
+  }
+  let renaming = null; // { id, input } while a conversation's name is edited in the history
+  let redrawing = false; // the history is drawn again while a name is edited: the field moves, the edit goes on
+  function startRename(id) {
+    const conv = historyConversation(id);
+    if (!conv) return;
+    const input = h('input', { type: 'text', class: 'ai-input ai-history-rename', maxlength: EdukorsAiConversations.MAX_TITLE, value: conversationTitle(conv), 'aria-label': t('aiConversationName') });
+    input.addEventListener('keydown', event => {
+      if (event.key === 'Enter') { event.preventDefault(); finishRename(true); }
+      else if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); finishRename(false); }
+    });
+    input.addEventListener('blur', () => { if (!redrawing) finishRename(true); });
+    renaming = { id, input };
+    renderHistory();
+    input.focus();
+    input.select();
+  }
+  function finishRename(apply) {
+    if (!renaming) return;
+    const { id, input } = renaming;
+    renaming = null;
+    const conv = historyConversation(id);
+    if (conv && apply) {
+      const name = EdukorsAiConversations.cleanTitle(input.value);
+      const automatic = conversationTitle({ ...conv, title: '' });
+      conv.title = name && name !== automatic ? name : '';
+    }
+    renderHistory();
+    historyList.querySelector(`[data-rename="${CSS.escape(id)}"]`)?.focus();
   }
 
   async function openSession(conv, account) {
@@ -876,7 +917,7 @@ globalThis.EdukorsAiAssistant = (() => {
     if (nearBottom || conv?.running) thread.scrollTop = thread.scrollHeight;
   }
 
-  // Earlier conversations of this document: search, grouped by day, open, delete.
+  // Earlier conversations of this document: search, favorites first and then grouped by day, open, favorite, rename, delete.
   const historySearch = h('input', { type: 'search', class: 'ai-input' });
   const historyList = h('div', { class: 'ai-history-list' });
   const historyTitle = h('h3');
@@ -887,26 +928,41 @@ globalThis.EdukorsAiAssistant = (() => {
     historySearch.placeholder = t('aiHistorySearch');
     historySearch.setAttribute('aria-label', t('aiHistorySearch'));
     if (historySearch.value !== historyQuery) historySearch.value = historyQuery;
-    if (!activeDoc) { historyList.replaceChildren(); return; }
+    touch();
+    if (!activeDoc) { renaming = null; historyList.replaceChildren(); return; }
     const state = stateOf(activeDoc);
-    const items = state.history.filter(c => conversationTitle(c).toLowerCase().includes(historyQuery.toLowerCase()));
+    const query = historyQuery.toLowerCase();
+    if (renaming && !state.history.some(c => c.id === renaming.id)) renaming = null;
+    const matches = state.history.filter(c => c.id === renaming?.id || conversationTitle(c).toLowerCase().includes(query));
+    const items = [...matches.filter(c => c.favorite), ...matches.filter(c => !c.favorite)];
     const today = new Date().toDateString(), yesterday = new Date(Date.now() - 864e5).toDateString();
     const rows = [];
     let group = '';
     for (const conv of items) {
       const date = new Date(conv.updated || Date.now());
-      const key = date.toDateString() === today ? 'aiToday' : date.toDateString() === yesterday ? 'aiYesterday' : 'aiEarlier';
+      const key = conv.favorite ? 'aiFavorites' : date.toDateString() === today ? 'aiToday' : date.toDateString() === yesterday ? 'aiYesterday' : 'aiEarlier';
       if (key !== group) { rows.push(h('h4', { text: t(key) })); group = key; }
       const account = store.state.accounts.find(a => a.id === conv.accountId);
-      rows.push(h('div', { class: 'ai-history-row' }, [
-        h('button', { type: 'button', class: 'ai-history-open', onClick: () => openConversation(conv.id) }, [
+      const details = h('small', { class: 'ai-muted', text: [account?.label, conv.updated ? timeText(conv.updated) : ''].filter(Boolean).join(' · ') });
+      const main = renaming?.id === conv.id
+        ? h('div', { class: 'ai-history-open ai-history-editing' }, [renaming.input, details])
+        : h('button', { type: 'button', class: 'ai-history-open', onClick: () => openConversation(conv.id) }, [
           h('span', { class: 'ai-history-title', text: conversationTitle(conv) }),
-          h('small', { class: 'ai-muted', text: [account?.label, conv.updated ? timeText(conv.updated) : ''].filter(Boolean).join(' · ') })
-        ]),
+          details
+        ]);
+      const favoriteLabel = t(conv.favorite ? 'aiUnfavoriteConversation' : 'aiFavoriteConversation');
+      rows.push(h('div', { class: 'ai-history-row' + (conv.favorite ? ' is-favorite' : '') }, [
+        main,
+        iconButton(conv.favorite ? 'common-starFilled' : 'common-star', favoriteLabel, () => toggleFavorite(conv.id), { class: 'tool ai-tool ai-history-favorite', 'aria-pressed': String(!!conv.favorite), dataset: { favorite: conv.id } }),
+        iconButton('graph-Edit', t('aiRenameConversation'), () => startRename(conv.id), { dataset: { rename: conv.id } }),
         iconButton('slides-trash', t('aiDeleteConversation'), () => deleteConversation(conv.id))
       ]));
     }
-    historyList.replaceChildren(...(rows.length ? rows : [h('p', { class: 'ai-muted ai-history-empty', text: state.history.length ? t('aiHistoryNoMatch') : t('aiHistoryEmpty') })]));
+    const editing = renaming && document.activeElement === renaming.input ? renaming.input : null;
+    redrawing = true;
+    try { historyList.replaceChildren(...(rows.length ? rows : [h('p', { class: 'ai-muted ai-history-empty', text: state.history.length ? t('aiHistoryNoMatch') : t('aiHistoryEmpty') })])); }
+    finally { redrawing = false; }
+    if (editing?.isConnected) editing.focus({ preventScroll: true });
   }
 
   const stepKeys = { opening: 'aiStepOpening', preparing: 'aiPhasePreparing', thinking: 'aiPhaseThinking', reading: 'aiPhaseReading', researching: 'aiPhaseResearching', applying: 'aiPhaseApplying' };
@@ -1068,7 +1124,7 @@ globalThis.EdukorsAiAssistant = (() => {
       const state = stateOf(doc);
       const known = new Set([state.current.id, ...state.history.map(c => c.id)]);
       const restored = (list || []).filter(c => c && !known.has(c.id)).map(c => ({ ...blank(), ...c, tokens: { ...blank().tokens, ...c.tokens } }));
-      state.history = [...state.history, ...restored].sort((a, b) => String(b.updated).localeCompare(String(a.updated))).slice(0, 40);
+      state.history = EdukorsAiConversations.keep([...state.history, ...restored].sort((a, b) => String(b.updated).localeCompare(String(a.updated))));
       // What the file had is not a change; a recovered draft's conversations are part of the recovered changes.
       baselines.set(app.documentId(doc), signatureOf(state));
       if (doc === activeDoc) render();

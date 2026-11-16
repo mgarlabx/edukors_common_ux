@@ -767,6 +767,9 @@ small.ai-account-meta { display: inline; }
 .ai-history-open { display: flex; flex-direction: column; flex: 1; min-width: 0; padding: 6px 8px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .ai-history-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ai-history-row .tooltip { left: auto; right: 0; transform: none; }
+.ai-history-editing { cursor: default; gap: 4px; }
+.ai-history-rename { width: 100%; }
+.ai-history-favorite[aria-pressed="true"] { background: none; color: var(--accent); }
 .ai-history-empty { margin: 8px 0; }
 
 /* Usage, below the composer: the account's weekly limit as one bar with the percentage. */

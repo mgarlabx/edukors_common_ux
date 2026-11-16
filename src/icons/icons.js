@@ -610,6 +610,16 @@
     "source": "Common",
     "name": "lineSpacingDecrease",
     "body": "<path d=\"M11 6h10M11 12h10M11 18h10\"/><path d=\"M5 3v6M5 15v6M2.5 6.5 5 9l2.5-2.5M2.5 17.5 5 15l2.5 2.5\"/>"
+  },
+  "common-star": {
+    "source": "Common",
+    "name": "star",
+    "body": "<path d=\"M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.8l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z\"/>"
+  },
+  "common-starFilled": {
+    "source": "Common",
+    "name": "starFilled",
+    "body": "<path d=\"M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.8l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z\" fill=\"currentColor\"/>"
   }
 };
   const aliases = {"new": "graph-NewFile", "open": "graph-Open", "recent": "graph-History", "import": "common-import", "save": "graph-Save", "export": "slides-export", "reveal": "slides-reveal", "settings": "graph-Settings", "help": "slides-help"};

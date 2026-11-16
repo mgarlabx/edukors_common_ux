@@ -14,7 +14,9 @@
 //
 // Only what the conversation shows is kept: messages (with the skill named and the names of attached files, not
 // their text), tool and MCP results, questions with their answers, notes, and errors, with the account, the service's resume id, and the token totals. Pending approvals are not kept.
-// No credentials are stored. A conversation is limited to its last MAX_ITEMS items; a document keeps MAX_CONVERSATIONS.
+// The user may name a conversation (title; without one, the history shows its first request) and mark it as a
+// favorite (favorite). No credentials are stored. A conversation is limited to its last MAX_ITEMS items; a document
+// keeps MAX_CONVERSATIONS, favorites first (see keep).
 // Pure functions without DOM or Node APIs, so the same code runs in the page and in tests.
 globalThis.EdukorsAiConversations = (() => {
   const RELATIONSHIP = 'https://edukors.org/package/relationships/ai-conversation';
@@ -22,6 +24,7 @@ globalThis.EdukorsAiConversations = (() => {
   const FORMAT = 1;
   const MAX_ITEMS = 400;
   const MAX_CONVERSATIONS = 40;
+  const MAX_TITLE = 120;
   const ID = /^[A-Za-z0-9-]{1,64}$/;
   const text = (value, max = 100_000) => (typeof value === 'string' ? value.slice(0, max) : '');
 
@@ -38,6 +41,18 @@ globalThis.EdukorsAiConversations = (() => {
   };
   const cleanItems = items => (Array.isArray(items) ? items : []).filter(item => KEEP[item?.kind]).map(item => KEEP[item.kind](item)).slice(-MAX_ITEMS);
   const count = value => (Number.isFinite(value) && value >= 0 ? Math.round(value) : 0);
+  /** A name given by the user: one line, trimmed, at most MAX_TITLE characters; '' when there is none. */
+  const cleanTitle = value => (typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, MAX_TITLE) : '');
+  const newestFirst = (a, b) => String(b.updated || '').localeCompare(String(a.updated || ''));
+  /**
+   * At most `max` of a list ordered newest first, in the same order. When there are more, favorites are kept before
+   * the others, so a favorite stays however many newer conversations follow it.
+   */
+  function keep(list, max = MAX_CONVERSATIONS) {
+    if (list.length <= max) return [...list];
+    const kept = new Set([...list.filter(c => c.favorite), ...list.filter(c => !c.favorite)].slice(0, max));
+    return list.filter(c => kept.has(c));
+  }
 
   /** A conversation as saved: plain data, no pending state. */
   function serialize(conv) {
@@ -45,6 +60,8 @@ globalThis.EdukorsAiConversations = (() => {
       format: FORMAT,
       id: conv.id,
       updated: conv.updated || new Date().toISOString(),
+      ...(cleanTitle(conv.title) ? { title: cleanTitle(conv.title) } : {}),
+      ...(conv.favorite ? { favorite: true } : {}),
       accountId: conv.accountId || null,
       resumeId: conv.resumeId || null,
       tokens: { input: count(conv.tokens?.input), output: count(conv.tokens?.output), cached: count(conv.tokens?.cached), known: !!conv.tokens?.known },
@@ -60,6 +77,8 @@ globalThis.EdukorsAiConversations = (() => {
     return {
       id: data.id,
       updated: typeof data.updated === 'string' && !Number.isNaN(Date.parse(data.updated)) ? data.updated : null,
+      title: cleanTitle(data.title),
+      favorite: data.favorite === true,
       accountId: typeof data.accountId === 'string' ? data.accountId.slice(0, 64) : null,
       resumeId: typeof data.resumeId === 'string' ? data.resumeId.slice(0, 200) : null,
       tokens: { input: count(data.tokens?.input), output: count(data.tokens?.output), cached: count(data.tokens?.cached), known: !!data.tokens?.known },
@@ -69,10 +88,7 @@ globalThis.EdukorsAiConversations = (() => {
 
   /** Parts and main-part relationships for a document's conversations (empty ones and pending state are left out). */
   function toPackage(appName, conversations) {
-    const saved = conversations.filter(conv => ID.test(String(conv.id)) && (conv.items || []).some(item => item.kind === 'user'))
-      .map(serialize)
-      .sort((a, b) => b.updated.localeCompare(a.updated))
-      .slice(0, MAX_CONVERSATIONS);
+    const saved = keep(conversations.filter(conv => ID.test(String(conv.id)) && (conv.items || []).some(item => item.kind === 'user')).map(serialize).sort(newestFirst));
     const parts = saved.map(conv => ({ name: `${appName}/ai/conversations/${conv.id}.json`, contentType: CONTENT_TYPE, content: conv }));
     // Targets are relative to the main part's folder (<app>/), as OPC relationships are.
     const relationships = saved.map(conv => ({ type: RELATIONSHIP, target: `ai/conversations/${conv.id}.json` }));
@@ -89,8 +105,8 @@ globalThis.EdukorsAiConversations = (() => {
         if (conv) out.push(conv);
       } catch { /* a damaged conversation is left out; the document still opens */ }
     }
-    return out.sort((a, b) => String(b.updated).localeCompare(String(a.updated))).slice(0, MAX_CONVERSATIONS);
+    return keep(out.sort(newestFirst));
   }
 
-  return Object.freeze({ RELATIONSHIP, CONTENT_TYPE, FORMAT, MAX_ITEMS, MAX_CONVERSATIONS, serialize, deserialize, toPackage, fromPackage });
+  return Object.freeze({ RELATIONSHIP, CONTENT_TYPE, FORMAT, MAX_ITEMS, MAX_CONVERSATIONS, MAX_TITLE, cleanTitle, keep, serialize, deserialize, toPackage, fromPackage });
 })();
