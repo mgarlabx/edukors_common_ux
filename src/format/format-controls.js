@@ -22,6 +22,15 @@
 //          with 'none' for no borders, borderColor) and, with state.tableShadow, the table's shadow (tableShadow); the app may pass its own actions as options.tableActions (also with fmtSelectRow,
 //          fmtSelectColumn, fmtDistributeRows and fmtDistributeColumns, which the default list leaves out)
 //   blockStyle: the paragraph's style (normal, headings 1–3, quote, code; the app may pass its own list as options.blockStyles)
+//   motion: an animation or transition of the app (options.motion: effects [{value, label, icon}], and whether it offers
+//           sequence and trigger): one toggle per effect (motionEffect, '' when none), the duration in seconds
+//           (motionDuration), the place in the sequence (motionOrder of motionTotal, earlier and later) and what starts it
+//           (motionTrigger: click, with, after). state.motionDisabled dims every control; state.motionHint is shown as a
+//           short text (for example, what to select first).
+// Custom colors: options.customColors (#rrggbb, at most customColorLimit) appear in every color menu, below the palette,
+// under "Custom colors". Each app keeps its own list in the document: EdukorsFormat.colors.collect(text) finds the colors
+// used in CSS or HTML text (text, borders, lines and backgrounds only) and EdukorsFormat.colors.merge(saved, found) joins
+// them with the saved list (palette colors and duplicates left out).
 // The library only renders controls and reports changes: onChange(property, value). The app applies them to its content
 // and passes the selection's current values back in `state`. Buttons and menus never take the focus on pointer down,
 // so a text selection in the editing surface stays selected (as in Slides).
@@ -61,6 +70,46 @@ globalThis.EdukorsFormat = (() => {
     return `#${hex.toLowerCase()}`;
   };
   const keep = event => event.preventDefault();
+
+  // Custom colors of a document. normalize turns #rgb, #rrggbb, #rrggbbaa and rgb()/rgba() (opaque only) into #rrggbb.
+  const customColorLimit = 20;
+  const paletteSet = new Set(palette.map(([color]) => color));
+  function normalize(value) {
+    const text = String(value || '').trim().toLowerCase();
+    let match = /^#([\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/.exec(text);
+    if (match) {
+      let hex = match[1];
+      if (hex.length <= 4) hex = [...hex].map(c => c + c).join('');
+      if (hex.length === 8) { if (hex.slice(6) !== 'ff') return ''; hex = hex.slice(0, 6); }
+      return `#${hex}`;
+    }
+    match = /^rgba?\(\s*([\d.]+%?)[\s,]+([\d.]+%?)[\s,]+([\d.]+%?)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/.exec(text);
+    if (!match) return '';
+    if (match[4] !== undefined && (match[4].endsWith('%') ? parseFloat(match[4]) / 100 : parseFloat(match[4])) < 1) return '';
+    const channel = v => Math.max(0, Math.min(255, Math.round(v.endsWith('%') ? parseFloat(v) * 2.55 : parseFloat(v))));
+    return `#${[match[1], match[2], match[3]].map(v => channel(v).toString(16).padStart(2, '0')).join('')}`;
+  }
+  // Colors of text (color), borders and lines (border*, outline*, stroke) and backgrounds (background*, fill) in CSS
+  // declarations, style attributes and SVG attributes; gradients, shadows and other properties are left out.
+  // The most used color comes first.
+  function collect(text) {
+    const counts = new Map();
+    const add = token => { const color = normalize(token); if (color && !paletteSet.has(color)) counts.set(color, (counts.get(color) || 0) + 1); };
+    const tokens = value => /gradient\(|url\(/i.test(value) ? [] : value.match(/#[\da-f]{3,8}\b|rgba?\([^)]*\)/gi) || [];
+    const source = String(text || '').replace(/&quot;|&#39;/g, "'");
+    for (const [, value] of source.matchAll(/(?<![\w-])(?:color|background(?:-color)?|border(?:-(?:top|right|bottom|left|block|inline)(?:-(?:start|end))?)?(?:-color)?|outline(?:-color)?|fill|stroke|text-decoration-color)\s*:\s*([^;"'}<>]+)/gi)) tokens(value).forEach(add);
+    for (const [, , value] of source.matchAll(/\s(fill|stroke|color)\s*=\s*["']([^"']+)["']/gi)) tokens(value).forEach(add);
+    return [...counts].sort((a, b) => b[1] - a[1]).map(([color]) => color);
+  }
+  // The saved list keeps its order and the colors found that it lacks follow; past the limit, saved colors no longer
+  // used leave first.
+  function merge(saved = [], found = [], limit = customColorLimit) {
+    const list = [], seen = new Set();
+    for (const value of [...saved, ...found]) { const color = normalize(value); if (color && !paletteSet.has(color) && !seen.has(color)) { seen.add(color); list.push(color); } }
+    const used = new Set(found.map(normalize));
+    for (let i = 0; list.length > limit && i < list.length;) { if (!used.has(list[i])) list.splice(i, 1); else i++; }
+    return list.slice(0, limit);
+  }
 
   function el(tag, props = {}, children = []) {
     const node = document.createElement(tag);
@@ -113,12 +162,15 @@ globalThis.EdukorsFormat = (() => {
       for (const option of options) {
         // { separator: true } draws a line between groups of options.
         if (option.separator) { menu.append(el('div', { class: 'pick-separator', role: 'separator' })); continue; }
+        // { heading } names the options after it (a whole row in a grid).
+        if (option.heading) { menu.append(el('div', { class: 'pick-heading', role: 'presentation', text: option.heading })); continue; }
         const item = el('button', { type: 'button', role: 'option', 'aria-selected': String(option.selected === true), 'aria-label': option.title || '', title: option.title || '' }, [...(option.icon ? [iconNode(option.icon)] : []), option.label]);
         if (option.disabled) item.disabled = true;
         if (!option.title) item.removeAttribute('aria-label');
         // `tip`: an instant custom tooltip instead of the native title (used for color names).
         if (option.tip) { item.removeAttribute('title'); item.setAttribute('aria-label', option.tip); item.append(el('span', { class: 'tooltip', 'aria-hidden': 'true', text: option.tip })); }
         if (option.style) Object.assign(item.style, option.style);
+        if (option.custom) item.dataset.custom = '';
         item.addEventListener('mousedown', keep);
         item.addEventListener('click', () => { close(); onPick(option.value); });
         menu.append(item);
@@ -148,11 +200,13 @@ globalThis.EdukorsFormat = (() => {
   }
 
   // Color dropdown: palette (optionally with "none") and a #RRGGBB code field.
-  function colorPick({ id, label, value, onPick, none, t, icon }) {
+  function colorPick({ id, label, value, onPick, none, t, icon, custom = [] }) {
     const named = [...(none ? [['transparent', none]] : []), ...palette.map(([color, key]) => [color, t(key)])];
     const nameOf = color => color === 'transparent' ? none : (named.find(([c]) => c === color)?.[1] ? `${named.find(([c]) => c === color)[1]} (${color.toUpperCase()})` : color.toUpperCase());
     const options = named.map(([color]) => ({ value: color, label: chip(color), selected: color === value, tip: nameOf(color) }));
-    // The trigger's tooltip names the current color, for example "Text color: Red (#FF0000)".
+    // The document's own colors, under a heading below the palette.
+    const own = merge(custom);
+    if (own.length) options.push({ heading: t('fmtCustomColors') }, ...own.map(color => ({ value: color, label: chip(color), selected: color === value, tip: color.toUpperCase(), custom: true })));
     return pick({
       id, label, value: chip(value), icon, options, onPick, grid: true, tip: `${label}: ${nameOf(value)}`,
       extra: close => {
@@ -367,7 +421,8 @@ globalThis.EdukorsFormat = (() => {
     const commit = () => {
       const typed = Number(input.value.replace(',', '.').replace(/px$/i, '').trim());
       if (!input.value.trim() || !Number.isFinite(typed)) { input.value = String(value); return; }
-      const next = Math.min(max, Math.max(min, Math.round(typed / step) * step));
+      const decimals = (String(step).split('.')[1] || '').length;
+      const next = Number(Math.min(max, Math.max(min, Math.round(typed / step) * step)).toFixed(decimals));
       input.value = String(next);
       if (next !== value) onCommit(next);
     };
@@ -419,7 +474,7 @@ globalThis.EdukorsFormat = (() => {
     return [
       sizeCombo({ id: 'lineWidth', label: t('fmtLineWidth'), icon: 'common-lineWidth', value: state.lineWidth, sizes: options.lineWidths, unit: 'px', ...options.lineWidthRange, ...options.lineWidthSlider, onCommit: value => change('lineWidth', value) }),
       pick({ id: 'lineStyle', label: t('fmtLineStyle'), value: lineSample(state.lineStyle), options: options.lineStyles.map(style => ({ value: style, label: lineSample(style), title: t(`fmt${style[0].toUpperCase()}${style.slice(1)}`), selected: style === state.lineStyle })), onPick: value => change('lineStyle', value) }),
-      colorPick({ id: 'lineColor', label: t('fmtLineColor'), icon: 'graph-Edit', value: state.lineColor, t, onPick: value => change('lineColor', value) })
+      colorPick({ id: 'lineColor', label: t('fmtLineColor'), icon: 'graph-Edit', value: state.lineColor, t, custom: options.customColors, onPick: value => change('lineColor', value) })
     ];
   }
 
@@ -452,7 +507,7 @@ globalThis.EdukorsFormat = (() => {
           options: more.map(([value, label]) => ({ value, label: t(label), selected: value === 'strike' ? !!state.strike : state.script === value })) }),
         sizeCombo({ id: 'fontSize', label: t('fmtFontSize'), value: state.fontSize, sizes: options.fontSizes, ...options.fontSizeRange, ...options.fontSizeSlider, onCommit: value => change('fontSize', value) }),
         pick({ id: 'fontFamily', label: t('fmtFontFamily'), value: state.fontFamily, wide: true, options: options.fontFamilies.map(font => ({ value: font, label: font, selected: font === state.fontFamily, style: { fontFamily: font } })), onPick: value => change('fontFamily', value) }),
-        colorPick({ id: 'color', label: t('fmtTextColor'), value: state.color, t, onPick: value => change('color', value) })
+        colorPick({ id: 'color', label: t('fmtTextColor'), value: state.color, t, custom: options.customColors, onPick: value => change('color', value) })
       ];
     },
     alignMenu: ({ state, t, change }) => {
@@ -483,13 +538,13 @@ globalThis.EdukorsFormat = (() => {
     table: ({ state, t, change, options }) => [
       pick({ id: 'tableAction', label: t('fmtTable'), icon: 'common-table', value: t('fmtTable'), wide: true,
         options: options.tableActions.map(entry => (entry ? { value: entry[0], label: t(entry[1]), selected: false } : { separator: true })), onPick: value => change('tableAction', value) }),
-      colorPick({ id: 'cellFill', label: t('fmtCellFill'), icon: 'common-fill', value: state.cellFill || 'transparent', none: t('fmtNoFill'), t, onPick: value => change('cellFill', value) }),
+      colorPick({ id: 'cellFill', label: t('fmtCellFill'), icon: 'common-fill', value: state.cellFill || 'transparent', none: t('fmtNoFill'), t, custom: options.customColors, onPick: value => change('cellFill', value) }),
       // Cell borders (width, style, color; the style "none" removes them), only when the app gives state.borderStyle.
       ...(state.borderStyle === undefined ? [] : [
         sizeCombo({ id: 'borderWidth', label: t('fmtBorderWidth'), icon: 'common-lineWidth', value: state.borderWidth, sizes: options.lineWidths, unit: 'px', ...options.lineWidthRange, ...options.lineWidthSlider, onCommit: value => change('borderWidth', value) }),
         pick({ id: 'borderStyle', label: t('fmtBorderStyle'), value: state.borderStyle === 'none' ? t('fmtNoBorder') : lineSample(state.borderStyle),
           options: [...options.lineStyles, 'none'].map(style => ({ value: style, label: style === 'none' ? t('fmtNoBorder') : lineSample(style), title: style === 'none' ? t('fmtNoBorder') : t(`fmt${style[0].toUpperCase()}${style.slice(1)}`), selected: style === state.borderStyle })), onPick: value => change('borderStyle', value) }),
-        colorPick({ id: 'borderColor', label: t('fmtBorderColor'), icon: 'graph-Edit', value: state.borderColor || '#9aa5b8', t, onPick: value => change('borderColor', value) })
+        colorPick({ id: 'borderColor', label: t('fmtBorderColor'), icon: 'graph-Edit', value: state.borderColor || '#9aa5b8', t, custom: options.customColors, onPick: value => change('borderColor', value) })
       ]),
       // The whole table's shadow, only when the app gives state.tableShadow.
       ...(state.tableShadow === undefined ? [] : [iconToggle({ id: 'tableShadow', label: t('fmtShadow'), icon: 'common-shadow', pressed: !!state.tableShadow, onToggle: () => change('tableShadow', !state.tableShadow) })])
@@ -509,11 +564,11 @@ globalThis.EdukorsFormat = (() => {
         sizeStepButton({ id: 'fontIncrease', label: t('fmtFontIncrease'), icon: 'common-fontIncrease', value: state.fontSize, sizes: options.fontSizes, direction: 1, ...options.fontSizeRange, onCommit: value => change('fontSize', value) })
       ]),
       pick({ id: 'fontFamily', label: t('fmtFontFamily'), value: state.fontFamily, wide: true, options: options.fontFamilies.map(font => ({ value: font, label: font, selected: font === state.fontFamily, style: { fontFamily: font } })), onPick: value => change('fontFamily', value) }),
-      colorPick({ id: 'color', label: t('fmtTextColor'), value: state.color, t, onPick: value => change('color', value) })
+      colorPick({ id: 'color', label: t('fmtTextColor'), value: state.color, t, custom: options.customColors, onPick: value => change('color', value) })
     ],
     shape: ({ state, t, change, live, options }) => [
       ...lineControls({ state, t, change, options }),
-      colorPick({ id: 'fill', label: t('fmtFill'), icon: 'common-fill', value: state.fill, none: t('fmtNoFill'), t, onPick: value => change('fill', value) }),
+      colorPick({ id: 'fill', label: t('fmtFill'), icon: 'common-fill', value: state.fill, none: t('fmtNoFill'), t, custom: options.customColors, onPick: value => change('fill', value) }),
       iconToggle({ id: 'shadow', label: t('fmtShadow'), icon: 'common-shadow', pressed: state.shadow, onToggle: () => change('shadow', !state.shadow) }),
       ...(options.compact ? [] : [iconToggle({ id: 'keepRatio', label: t('fmtKeepRatio'), icon: 'common-keepRatio', pressed: state.keepRatio, onToggle: () => change('keepRatio', !state.keepRatio) })]),
       opacitySlider({ property: 'opacity', state, t, change, live })
@@ -541,6 +596,35 @@ globalThis.EdukorsFormat = (() => {
       actionButton({ id: 'bringToFront', label: t('bringToFront'), icon: 'common-bringFront', onAction: () => action('bringToFront') }),
       actionButton({ id: 'sendToBack', label: t('sendToBack'), icon: 'common-sendBack', onAction: () => action('sendToBack') })
     ],
+    // Animation or transition: effects, duration, sequence and trigger (see the list at the top).
+    motion: ({ state, t, change, options }) => {
+      const spec = options.motion || {}, off = !!state.motionDisabled, none = !state.motionEffect;
+      const dim = node => { node.setAttribute('aria-disabled', 'true'); node.querySelectorAll('button,input').forEach(control => { control.setAttribute('aria-disabled', 'true'); if (control.tagName === 'INPUT') control.disabled = true; }); return node; };
+      const effects = (spec.effects || []).map(({ value, label, icon }) => {
+        const button = iconToggle({ id: `motion-${value}`, label, icon, pressed: state.motionEffect === value, onToggle: () => { if (!off) change('motionEffect', state.motionEffect === value ? '' : value, `motion-${value}`); } });
+        return off ? dim(button) : button;
+      });
+      const range = { min: 0.1, max: 10, step: 0.1, sliderMin: 0.1, sliderMax: 3, ...options.motionDurationRange };
+      const duration = sizeCombo({ id: 'motionDuration', label: t('fmtMotionDuration'), icon: 'common-motionDuration', value: Number(state.motionDuration) || 0.5, sizes: [], unit: 's', ...range, onCommit: value => change('motionDuration', value) });
+      const parts = [...effects, el('span', { class: 'separator', 'aria-hidden': 'true' }), off || none ? dim(duration) : duration];
+      if (spec.sequence) {
+        const n = Number(state.motionOrder) || 0, total = Number(state.motionTotal) || 0, label = n && total ? t('fmtMotionOrder').replace('{n}', n).replace('{total}', total) : t('fmtMotionOrder').replace('{n}', '–').replace('{total}', String(total || '–'));
+        const earlier = actionButton({ id: 'motionEarlier', label: t('fmtMotionEarlier'), icon: 'common-motionEarlier', onAction: () => { if (n > 1) change('motionOrder', n - 1, 'motionEarlier'); } });
+        const later = actionButton({ id: 'motionLater', label: t('fmtMotionLater'), icon: 'common-motionLater', onAction: () => { if (n && n < total) change('motionOrder', n + 1, 'motionLater'); } });
+        if (off || none || n <= 1) earlier.setAttribute('aria-disabled', 'true');
+        if (off || none || !n || n >= total) later.setAttribute('aria-disabled', 'true');
+        parts.push(el('div', { class: 'step-pair motion-order', role: 'group', 'aria-label': label }, [earlier, el('output', { class: 'motion-order-value', text: n && total ? `${n}/${total}` : '–', 'aria-label': label, title: label }), later]));
+      }
+      if (spec.trigger) {
+        const triggers = [['click', 'fmtTriggerClick', 'common-motionClick'], ['with', 'fmtTriggerWith', 'common-motionWith'], ['after', 'fmtTriggerAfter', 'common-motionAfter']];
+        const current = triggers.find(([value]) => value === state.motionTrigger) || triggers[0];
+        const trigger = pick({ id: 'motionTrigger', label: t('fmtMotionTrigger'), icon: current[2], value: t(current[1]), wide: true, tip: `${t('fmtMotionTrigger')}: ${t(current[1])}`,
+          options: triggers.map(([value, key, icon]) => ({ value, label: t(key), icon, selected: value === current[0] })), onPick: value => { if (!off && !none) change('motionTrigger', value); } });
+        parts.push(off || none ? dim(trigger) : trigger);
+      }
+      if (state.motionHint) parts.push(el('span', { class: 'format-hint', text: state.motionHint }));
+      return parts;
+    },
     image: ({ state, t, change, action, live, options }) => [
       actionButton({ id: 'replaceImage', label: t('fmtReplaceImage'), icon: 'slides-image', onAction: () => action('replaceImage') }),
       iconToggle({ id: 'crop', label: t('fmtCrop'), icon: 'slides-crop', pressed: state.crop, onToggle: () => change('crop', !state.crop) }),
@@ -550,7 +634,7 @@ globalThis.EdukorsFormat = (() => {
       opacitySlider({ property: 'imageOpacity', state, t, change, live })
     ]
   };
-  const groupLabels = { textCompact: 'fmtText', alignMenu: 'fmtAlign', paragraphMenu: 'fmtParagraph', arrangeMenu: 'fmtArrange', table: 'fmtTable', blockStyle: 'fmtBlockStyle', arrange: 'fmtArrange', text: 'fmtText', shape: 'fmtShape', align: 'fmtAlign', valign: 'fmtVAlign', lists: 'fmtLists', lineSpacing: 'fmtLineSpacing', link: 'fmtLink', image: 'fmtImage', line: 'fmtLine' };
+  const groupLabels = { textCompact: 'fmtText', alignMenu: 'fmtAlign', paragraphMenu: 'fmtParagraph', arrangeMenu: 'fmtArrange', table: 'fmtTable', blockStyle: 'fmtBlockStyle', arrange: 'fmtArrange', text: 'fmtText', shape: 'fmtShape', align: 'fmtAlign', valign: 'fmtVAlign', lists: 'fmtLists', lineSpacing: 'fmtLineSpacing', link: 'fmtLink', image: 'fmtImage', line: 'fmtLine', motion: 'fmtMotion' };
 
   // Renders the requested groups into `container`, separated, and keeps focus on the control that changed.
   function render(container, { groups: names, state, t, onChange, options = {} }) {
@@ -578,5 +662,5 @@ globalThis.EdukorsFormat = (() => {
     return { refresh: () => draw() };
   }
 
-  return Object.freeze({ render, palette, defaults, groupNames: Object.keys(groups) });
+  return Object.freeze({ render, palette, defaults, groupNames: Object.keys(groups), colors: Object.freeze({ normalize, collect, merge, limit: customColorLimit }) });
 })();

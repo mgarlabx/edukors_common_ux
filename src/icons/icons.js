@@ -620,6 +620,111 @@
     "source": "Common",
     "name": "starFilled",
     "body": "<path d=\"M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.8l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z\" fill=\"currentColor\"/>"
+  },
+  "slides-transition": {
+    "source": "Slides",
+    "name": "transition",
+    "body": "<rect x=\"2.5\" y=\"5\" width=\"12\" height=\"9\" rx=\"1.5\"/><path d=\"M9.5 17.5V19a1.5 1.5 0 0 0 1.5 1.5h9a1.5 1.5 0 0 0 1.5-1.5v-6a1.5 1.5 0 0 0-1.5-1.5h-2.5\"/><path d=\"M14.5 3.5l2 2-2 2\"/>"
+  },
+  "slides-animIn": {
+    "source": "Slides",
+    "name": "animIn",
+    "body": "<path d=\"M14 3.5l1.6 3.3 3.6.5-2.6 2.5.6 3.6-3.2-1.7-3.2 1.7.6-3.6-2.6-2.5 3.6-.5z\"/><path d=\"M2.5 19.5h9M8.5 16.5l3 3-3 3\"/>"
+  },
+  "slides-animOut": {
+    "source": "Slides",
+    "name": "animOut",
+    "body": "<path d=\"M10 3.5l1.6 3.3 3.6.5-2.6 2.5.6 3.6L10 11.7l-3.2 1.7.6-3.6-2.6-2.5 3.6-.5z\"/><path d=\"M12.5 19.5h9M18.5 16.5l3 3-3 3\"/>"
+  },
+  "common-motionAppear": {
+    "source": "Common",
+    "name": "motionAppear",
+    "body": "<rect x=\"4\" y=\"4\" width=\"16\" height=\"16\" rx=\"2\"/><path d=\"M12 8.5v7M8.5 12h7\"/>"
+  },
+  "common-motionDisappear": {
+    "source": "Common",
+    "name": "motionDisappear",
+    "body": "<rect x=\"4\" y=\"4\" width=\"16\" height=\"16\" rx=\"2\" stroke-dasharray=\"3 3\"/><path d=\"M8.5 12h7\"/>"
+  },
+  "common-motionFade": {
+    "source": "Common",
+    "name": "motionFade",
+    "body": "<circle cx=\"12\" cy=\"12\" r=\"8\"/><path d=\"M12 4a8 8 0 0 1 0 16z\" fill=\"currentColor\" stroke=\"none\" opacity=\".35\"/>"
+  },
+  "common-motionSpin": {
+    "source": "Common",
+    "name": "motionSpin",
+    "body": "<path d=\"M20 12a8 8 0 1 1-2.34-5.66\"/><path d=\"M20.5 3.5v4h-4\"/><circle cx=\"12\" cy=\"12\" r=\"1.5\"/>"
+  },
+  "common-motionDissolve": {
+    "source": "Common",
+    "name": "motionDissolve",
+    "body": "<g fill=\"currentColor\" stroke=\"none\"><rect x=\"4\" y=\"4\" width=\"3\" height=\"3\"/><rect x=\"10.5\" y=\"4\" width=\"3\" height=\"3\"/><rect x=\"17\" y=\"4\" width=\"3\" height=\"3\"/><rect x=\"7.2\" y=\"8.5\" width=\"3\" height=\"3\" opacity=\".55\"/><rect x=\"13.8\" y=\"8.5\" width=\"3\" height=\"3\"/><rect x=\"4\" y=\"13\" width=\"3\" height=\"3\" opacity=\".55\"/><rect x=\"10.5\" y=\"13\" width=\"3\" height=\"3\"/><rect x=\"17\" y=\"13\" width=\"3\" height=\"3\" opacity=\".55\"/><rect x=\"7.2\" y=\"17.5\" width=\"3\" height=\"3\"/><rect x=\"13.8\" y=\"17.5\" width=\"3\" height=\"3\" opacity=\".55\"/></g>"
+  },
+  "common-motionZoomIn": {
+    "source": "Common",
+    "name": "motionZoomIn",
+    "body": "<rect x=\"8.5\" y=\"8.5\" width=\"7\" height=\"7\" rx=\"1\"/><path d=\"M3.5 8V3.5H8M20.5 8V3.5H16M3.5 16v4.5H8M20.5 16v4.5H16\"/>"
+  },
+  "common-motionZoomOut": {
+    "source": "Common",
+    "name": "motionZoomOut",
+    "body": "<rect x=\"9.5\" y=\"9.5\" width=\"5\" height=\"5\" rx=\"1\"/><path d=\"M3.5 3.5l3.5 3.5M7 4v3H4M20.5 3.5 17 7M17 4v3h3M3.5 20.5 7 17M7 20v-3H4M20.5 20.5 17 17M17 20v-3h3\"/>"
+  },
+  "common-motionSplit": {
+    "source": "Common",
+    "name": "motionSplit",
+    "body": "<rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"2\"/><path d=\"M12 5v14M9.5 12H5.5M7.5 10l-2 2 2 2M14.5 12h4M16.5 10l2 2-2 2\"/>"
+  },
+  "common-motionUp": {
+    "source": "Common",
+    "name": "motionUp",
+    "body": "<rect x=\"5\" y=\"14\" width=\"14\" height=\"6.5\" rx=\"1.5\"/><path d=\"M12 11V3.5M9 6.5l3-3 3 3\"/>"
+  },
+  "common-motionDown": {
+    "source": "Common",
+    "name": "motionDown",
+    "body": "<rect x=\"5\" y=\"3.5\" width=\"14\" height=\"6.5\" rx=\"1.5\"/><path d=\"M12 13v7.5M9 17.5l3 3 3-3\"/>"
+  },
+  "common-motionLeft": {
+    "source": "Common",
+    "name": "motionLeft",
+    "body": "<rect x=\"14\" y=\"5\" width=\"6.5\" height=\"14\" rx=\"1.5\"/><path d=\"M11 12H3.5M6.5 9l-3 3 3 3\"/>"
+  },
+  "common-motionRight": {
+    "source": "Common",
+    "name": "motionRight",
+    "body": "<rect x=\"3.5\" y=\"5\" width=\"6.5\" height=\"14\" rx=\"1.5\"/><path d=\"M13 12h7.5M17.5 9l3 3-3 3\"/>"
+  },
+  "common-motionDuration": {
+    "source": "Common",
+    "name": "motionDuration",
+    "body": "<circle cx=\"12\" cy=\"13\" r=\"8\"/><path d=\"M12 9v4l2.5 2M9.5 2.5h5\"/>"
+  },
+  "common-motionEarlier": {
+    "source": "Common",
+    "name": "motionEarlier",
+    "body": "<path d=\"M14.5 6l-6 6 6 6\"/>"
+  },
+  "common-motionLater": {
+    "source": "Common",
+    "name": "motionLater",
+    "body": "<path d=\"M9.5 6l6 6-6 6\"/>"
+  },
+  "common-motionClick": {
+    "source": "Common",
+    "name": "motionClick",
+    "body": "<path d=\"M6 3.5l12 6.2-5.2 1.8-2 5.2z\"/><path d=\"M13 12.5l5 5\"/>"
+  },
+  "common-motionWith": {
+    "source": "Common",
+    "name": "motionWith",
+    "body": "<rect x=\"3.5\" y=\"6\" width=\"17\" height=\"4\" rx=\"1\"/><rect x=\"3.5\" y=\"14\" width=\"12\" height=\"4\" rx=\"1\"/>"
+  },
+  "common-motionAfter": {
+    "source": "Common",
+    "name": "motionAfter",
+    "body": "<rect x=\"3.5\" y=\"6\" width=\"9\" height=\"4\" rx=\"1\"/><rect x=\"11.5\" y=\"14\" width=\"9\" height=\"4\" rx=\"1\"/><path d=\"M12.5 8h2.5a1.5 1.5 0 0 1 1.5 1.5V12\"/>"
   }
 };
   const aliases = {"new": "graph-NewFile", "open": "graph-Open", "recent": "graph-History", "import": "common-import", "save": "graph-Save", "export": "slides-export", "reveal": "slides-reveal", "settings": "graph-Settings", "help": "slides-help"};
