@@ -387,6 +387,24 @@ body.is-resizing-panel, body.is-resizing-panel * { cursor: col-resize !important
 .assistant-composer .tool { flex-shrink: 0; border-radius: 50%; }
 .assistant-composer .tooltip { top: auto; bottom: calc(100% + 8px); left: auto; right: 0; transform: none; }
 
+/* ---------- Notes (src/shell/notes-panel.js): a panel floating under the toolbar, at the right; the workspace stays usable ---------- */
+.notes-panel {
+  position: fixed; inset: auto; z-index: 70;
+  top: calc(max(33px, calc(25px * var(--font-scale))) + max(47px, calc(40px * var(--font-scale))) + 8px); right: 16px;
+  display: none; flex-direction: column;
+  width: min(calc(340px * var(--font-scale)), calc(100vw - 32px)); height: min(calc(360px * var(--font-scale)), calc(100dvh - 160px));
+  min-width: 240px; min-height: 180px; max-width: calc(100vw - 32px); max-height: calc(100dvh - 120px);
+  margin: 0; padding: 0; overflow: hidden; resize: both;
+  background: var(--surface); color: var(--text, #263149); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 10px 32px #17213b2e;
+}
+.notes-panel[open] { display: flex; }
+.notes-panel .panel-header { padding: 8px 8px 8px 14px; }
+.notes-panel h2 { min-width: 0; }
+.notes-panel #notes-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.notes-panel textarea { flex: 1; min-height: 0; margin: 0; padding: 12px 14px; border: 0; outline: none; resize: none; background: transparent; color: inherit; font: inherit; font-size: calc(13px * var(--font-scale)); line-height: 1.5; }
+.notes-panel textarea::placeholder { color: var(--icon); }
+.notes-hint { margin: 0; padding: 7px 14px 9px; border-top: 1px solid var(--border); color: var(--icon); font-size: calc(11px * var(--font-scale)); line-height: 1.35; }
+
 /* ---------- Dialogs (shared by Settings and Help; wide sheet layout from the Slides editor) ---------- */
 .settings-dialog,
 .help-dialog { width: min(1180px, 94vw); height: min(820px, 90dvh); max-height: 90dvh; padding: 0; overflow: hidden; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text, #263149); box-shadow: 0 20px 80px #17213b30; font-size: calc(14px * var(--font-scale)); }

@@ -79,6 +79,7 @@ Apps built on Common today: the Text Editor (`mgarlabx/edukors_text_editor`) and
 | Markdown renderer (Help texts) | `src/markdown/markdown.js` | Builds DOM nodes, not HTML strings; links limited to http, https, mailto |
 | QR codes | `src/qr/qr.js` | No dependencies |
 | Document package (zip, OPC-like) | `src/package/package.js` | See [Edukors document package](docs/document-package.md) |
+| Notes: the person's own notes about a document, kept inside its file (toolbar button and floating panel) | `src/notes/notes.js`, `src/shell/notes-panel.js` | Saved and opened by Common for every app; not seen by the AI assistant. See [Document notes](docs/document-package.md#document-notes) |
 | Translations | `src/i18n/translations.js` | See [Translations](#translations) |
 | AI assistant: runtime, host protocol, screens | `src/ai/` | See [AI assistant](docs/ai.md) |
 | Electron host | `desktop/host.mjs`, `desktop/preload.cjs` | `startDesktopApp(options)` |

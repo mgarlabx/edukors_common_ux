@@ -63,6 +63,8 @@
     }
     return '';
   }
+  // Names that belong to the package itself, never to a part an app writes.
+  const isReserved = name => /(^|\/)_rels\//i.test(name) || /^\[content_types\]/i.test(name) || /^docprops\/(core|app)\.xml$/i.test(name);
   function validatePartName(name) {
     const problem = partNameProblem(name);
     if (problem) fail('part-name', `Invalid part name "${String(name).slice(0, 80)}": it ${problem}.`);
@@ -202,7 +204,8 @@
   }
 
   // Reads the central directory, then each part, enforcing the limits while inflating (never trusting declared sizes).
-  async function zipRead(bytes, limits) {
+  // only(name): when given, only the parts it accepts are read and inflated (the rest is skipped, not checked).
+  async function zipRead(bytes, limits, only) {
     if (!(bytes instanceof Uint8Array)) fail('zip', 'The document must be given as bytes.');
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     let eocd = -1;
@@ -229,6 +232,7 @@
       if (flags & 1) fail('zip', 'Encrypted packages are not supported.');
       if (csize === 0xFFFFFFFF || usize === 0xFFFFFFFF || offset === 0xFFFFFFFF) fail('zip', 'ZIP64 packages are not supported.');
       if (name.endsWith('/')) continue; // folder entry
+      if (only && !only(name)) continue;
       if (method !== 0 && method !== 8) fail('zip', 'A part uses an unsupported compression method.');
       entries.push({ name, method, crc, csize, usize, offset });
     }
@@ -283,7 +287,7 @@
       if (!part.contentType) fail('input', `Part "${part.name}" needs a content type.`);
       if (seen.has(lower(part.name))) fail('part-name', `Two parts are named "${part.name}" (names ignore case).`);
       seen.add(lower(part.name));
-      if (/^_rels\//i.test(part.name) || /(^|\/)_rels\//i.test(part.name) || /^\[content_types\]/i.test(part.name) || /^docprops\/(core|app)\.xml$/i.test(part.name)) fail('part-name', `"${part.name}" is reserved for the package.`);
+      if (isReserved(part.name)) fail('part-name', `"${part.name}" is reserved for the package.`);
     }
     const entries = [];
     const add = (name, content) => entries.push({ name, bytes: toBytes(content) });
@@ -417,6 +421,64 @@
     };
   }
 
+  // ---------- Package-level parts (document notes, …) ----------
+  // Parts that belong to the document as a whole, whatever app wrote it, reached from the package's own relationships
+  // (_rels/.rels) like the core properties. Common adds them to the bytes an app's document produced, and reads them back
+  // without the app: so every app keeps them without knowing they exist.
+
+  /**
+   * Adds parts to a package and relationships from the package root to them; everything already there is kept.
+   *   addRootParts(bytes, [{ name, contentType, content, type }]) → new bytes
+   * Each part gets a relationship of its `type` in _rels/.rels. A name already in the package is refused.
+   */
+  async function addRootParts(bytes, additions, options = {}) {
+    const entries = await zipRead(bytes, { ...LIMITS, ...options.limits });
+    const index = new Map(entries.map((entry, i) => [lower(entry.name), i]));
+    const typesAt = index.get('[content_types].xml'), relsAt = index.get('_rels/.rels');
+    if (typesAt === undefined) fail('package', 'The package has no [Content_Types].xml.');
+    if (relsAt === undefined) fail('package', 'The package has no relationships.');
+    const typesRoot = parseXml(decoder.decode(entries[typesAt].bytes));
+    if (typesRoot.localName !== 'Types') fail('package', '[Content_Types].xml is not a content type list.');
+    const relsRoot = parseXml(decoder.decode(entries[relsAt].bytes));
+    if (relsRoot.localName !== 'Relationships') fail('relationship', '"_rels/.rels" is not a relationship list.');
+    const rels = childrenNamed(relsRoot, 'Relationship').map(node => ({ id: node.attrs.Id, type: node.attrs.Type, target: node.attrs.Target, external: node.attrs.TargetMode === 'External' }));
+    const defaults = childrenNamed(typesRoot, 'Default').map(node => [node.attrs.Extension, node.attrs.ContentType]);
+    const overrides = childrenNamed(typesRoot, 'Override').map(node => [node.attrs.PartName, node.attrs.ContentType]);
+    for (const part of additions) {
+      validatePartName(part.name);
+      if (isReserved(part.name)) fail('part-name', `"${part.name}" is reserved for the package.`);
+      if (!part.contentType || !part.type) fail('input', `Part "${part.name}" needs a content type and a relationship type.`);
+      if (index.has(lower(part.name))) fail('part-name', `The document already has a part "${part.name}".`);
+      index.set(lower(part.name), -1);
+      entries.push({ name: part.name, bytes: toBytes(part.content ?? '') });
+      overrides.push([`/${part.name}`, part.contentType]);
+      rels.push({ type: part.type, target: part.name });
+    }
+    entries[typesAt] = { name: entries[typesAt].name, bytes: encoder.encode(xmlDoc(`<Types xmlns="${NS_TYPES}">${defaults.map(([ext, type]) => `<Default Extension="${esc(ext)}" ContentType="${esc(type)}"/>`).join('')}${overrides.map(([name, type]) => `<Override PartName="${esc(name)}" ContentType="${esc(type)}"/>`).join('')}</Types>`)) };
+    entries[relsAt] = { name: entries[relsAt].name, bytes: encoder.encode(relationshipsXml(rels)) };
+    return zipWrite(entries, new Date());
+  }
+
+  /**
+   * The bytes of the part the package root points to with a relationship of `type`, or null when there is none.
+   * Reads only the package's lists and that part (not the whole document), with the same checks as read.
+   */
+  async function rootPart(bytes, type, options = {}) {
+    const limits = { ...LIMITS, ...options.limits };
+    const skeleton = await zipRead(bytes, limits, name => /^(\[content_types\]\.xml|_rels\/\.rels)$/i.test(name));
+    const relsFile = skeleton.find(entry => lower(entry.name) === '_rels/.rels');
+    const typesFile = skeleton.find(entry => lower(entry.name) === '[content_types].xml');
+    if (!relsFile || !typesFile) return null;
+    const relsRoot = parseXml(decoder.decode(relsFile.bytes));
+    const node = childrenNamed(relsRoot, 'Relationship').find(item => item.attrs.Type === type && item.attrs.TargetMode !== 'External');
+    if (!node?.attrs.Target) return null;
+    const target = resolveTarget('', node.attrs.Target);
+    validatePartName(target);
+    const [part] = await zipRead(bytes, limits, name => lower(name) === lower(target));
+    if (!part) fail('relationship', `A relationship in "_rels/.rels" points to "${node.attrs.Target}", which is missing.`);
+    return part.bytes;
+  }
+
   // A plain ZIP (not a document), read with the same limits and checks: entries as { name, bytes }, folders left out.
   // Used for things people add to an app as ZIP files, such as skills. Names are returned as they are: callers check them.
   async function unzip(bytes, limits = {}) {
@@ -424,7 +486,7 @@
   }
 
   globalThis.EdukorsPackage = Object.freeze({
-    write, read, unzip, validatePartName, partNameProblem, resolveTarget, PackageError, REL, TYPE, LIMITS, EXTENSIONS,
+    write, read, unzip, addRootParts, rootPart, validatePartName, partNameProblem, resolveTarget, PackageError, REL, TYPE, LIMITS, EXTENSIONS,
     contentType: (app, part) => `application/vnd.edukors.${app}.${part}+json`,
     extensionFor: app => EXTENSIONS[app] || `.e${String(app).slice(0, 2)}x`
   });

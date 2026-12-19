@@ -31,6 +31,7 @@ docProps/thumbnail.png              optional preview
 <app>/_rels/<main part>.json.rels   relationships of the main part (to its media, sub-parts, conversations)
 <app>/media/image1.png, …           pictures, each reached by a relationship, never by a raw path
 <app>/ai/conversations/<id>.json    the document's AI conversations (src/ai/ui/ai-conversations.js)
+notes/notes.txt                     the person's notes about the document, when there are any (src/notes/notes.js)
 ```
 
 Example: the Common demo's `.ecmx` (see [The Common demo's document file](common-document-format.md)):
@@ -45,6 +46,10 @@ common/_rels/document.json.rels
 common/media/image1.png
 common/ai/conversations/<id>.json
 ```
+
+### Document notes
+
+The notes the person keeps with a document (the Notes button) are one UTF-8 text part, `notes/notes.txt` (content type `text/plain`), reached from the package root (`_rels/.rels`) by the relationship type `https://edukors.org/package/relationships/notes`. They belong to the package, like `docProps/`, not to the app's folder, so Common writes and reads them for every app without the app knowing: Save adds the part to the bytes the app's `toBytes` returned (`EdukorsPackage.addRootParts`), and Open reads only that part (`EdukorsPackage.rootPart`). A document without notes has no notes part. The AI assistant never reads them, and converters leave them out like the conversations.
 
 ### Matching Office, part by part
 
@@ -100,7 +105,7 @@ doc.app                                          // { name: 'Edukors common', ve
 doc.parts, doc.orphans
 ```
 
-Ids left out of `relationships` are generated (`rId1`, `rId2`, …). Writing checks every name, refuses duplicates and reserved names, and refuses a relationship whose target is not in the package. `EdukorsPackage.unzip(bytes)` reads a plain ZIP (not a document) with the same limits, for things people add as ZIP files, such as skills.
+Ids left out of `relationships` are generated (`rId1`, `rId2`, …). Writing checks every name, refuses duplicates and reserved names, and refuses a relationship whose target is not in the package. `EdukorsPackage.addRootParts(bytes, [{ name, contentType, content, type }])` adds parts to an existing package, each with a relationship of its `type` from the package root, keeping everything else (a name already there is refused). `EdukorsPackage.rootPart(bytes, type)` returns the bytes of the part the root points to with that type (or `null`), reading only the package's lists and that part. `EdukorsPackage.unzip(bytes)` reads a plain ZIP (not a document) with the same limits, for things people add as ZIP files, such as skills.
 
 ## Reading is strict
 

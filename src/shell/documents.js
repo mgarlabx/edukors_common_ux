@@ -21,8 +21,9 @@ globalThis.EdukorsDocuments = {};
   // A saved document takes the name of its file; a new one is "Untitled", "Untitled 2", and so on.
   const nameOf = doc => doc.name || (doc.number === 1 ? message('untitled') : `${message('untitled')} ${doc.number}`);
   // Unsaved changes: the app's own (doc.modified), the AI conversations' (doc.conversationsModified, set by the
-  // assistant), or a document recovered from a draft that has not been saved since (doc.recovered).
-  const isModified = doc => !!doc && !!(doc.modified || doc.conversationsModified || doc.recovered);
+  // assistant), the notes' (doc.notesModified, notes-panel.js), or a document recovered from a draft that has not been
+  // saved since (doc.recovered).
+  const isModified = doc => !!doc && !!(doc.modified || doc.conversationsModified || doc.notesModified || doc.recovered);
 
   newButton.removeAttribute('aria-description');
   newTabButton.insertAdjacentHTML('afterbegin', EdukorsIcons.svg('graph-Plus'));

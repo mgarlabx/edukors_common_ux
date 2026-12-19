@@ -47,6 +47,8 @@ for (const [key, label, icon] of [['cut', 'Cut', 'graph-Cut'], ['copy', 'Copy', 
 }
 // Edit and Insert commands start unavailable; the app's document enables what it can do.
 for (const button of document.querySelectorAll('#edit-actions .tool, #insert-actions .tool')) button.setAttribute('aria-disabled', 'true');
+// Notes (src/shell/notes-panel.js): the document's own notes, in the last group, before Settings.
+addButton('utility-actions', 'notes', 'Notes', true, 'common-notes');
 addButton('utility-actions', 'settings', 'Settings');
 addButton('utility-actions', 'help', 'Help');
 if (EdukorsAppConfig.sidebar !== false) addButton('panel-actions', 'sidebar', 'Sidebar', true, 'slides-panel');

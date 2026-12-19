@@ -616,6 +616,11 @@
     "name": "star",
     "body": "<path d=\"M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.8l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z\"/>"
   },
+  "common-notes": {
+    "source": "Common",
+    "name": "notes",
+    "body": "<path d=\"M5.5 3.5h9l4 4v13h-13z\"/><path d=\"M14.5 3.5v4h4\"/><path d=\"M8.5 11.5h7M8.5 14.5h7M8.5 17.5h4\"/>"
+  },
   "common-starFilled": {
     "source": "Common",
     "name": "starFilled",
