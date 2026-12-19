@@ -12,6 +12,8 @@ import { runtimeDirs, sandboxed } from "../../platform/sandbox.js";
 import { VERSION } from "../../version.js";
 import { listSkills, READ_SKILL_TOOL, readSkillFile, readSkillSpec, skillsInstructions } from "../../skills.js";
 import { attachRpc } from "./rpc.js";
+/** Picture formats the model accepts. */
+const MODEL_IMAGES = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
 /** The version this adapter's protocol use was checked against (docs/compatibility.md). */
 const MIN_VERSION = "0.164.0";
 const TOKEN_VAR = "EDUKORS_MCP_TOKEN";
@@ -346,7 +348,8 @@ class CodexSession {
         try {
             const started = await this.rpc.request("turn/start", {
                 threadId: this.resumeId,
-                input: [{ type: "text", text }],
+                // Pictures go with the request: Codex does not always open them from their paths.
+                input: [{ type: "text", text }, ...(input.attachments ?? []).filter((a) => MODEL_IMAGES.has(a.mimeType)).map((a) => ({ type: "localImage", path: a.path }))],
                 ...(this.workspace ? { cwd: this.workspace.dir, sandboxPolicy: { type: "externalSandbox", networkAccess: this.workspace.web ? "enabled" : "restricted" } } : {}),
                 ...(this.options.model ? { model: this.options.model } : {}),
                 ...(this.options.effort ? { effort: this.options.effort } : {}),

@@ -18,7 +18,7 @@ The modules are plain JavaScript (four-space indentation), run without a build s
 
 ## Behavior worth knowing
 
-- **Attached files** (`session.send(text, { attachments: [{ name, mimeType, data }] })`, protocol `session.send.attachments` with base64 data): saved in the session's `attachments/<request>/` folder, which every workspace session reads (never writes); the request lists their paths for the agent, which opens them with its own tools (images and PDFs are read natively by the model). `withAttachments` and `saveAttachments` in `session.js`; the folder is created in `engine.js`.
+- **Attached files** (`session.send(text, { attachments: [{ name, mimeType, data }] })`, protocol `session.send.attachments` with base64 data): saved in the session's `attachments/<request>/` folder, which every workspace session reads (never writes); the request lists their paths for the agent, with the text of PDF, DOCX, PPTX, XLSX and plain-text files (Codex has no tool for PDFs). Up to 60,000 characters go in the request; a longer text is also saved whole as `<name>.txt` beside the file. A file without text (a scanned PDF) is listed with a note. Codex receives images as `localImage` inputs. `withAttachments` in `attachments.js`, `saveAttachments` in `session.js`; the folder is created in `engine.js`.
 - **Native actions put to the application**: creating or editing a file and running a command go through `authorize({ kind: "native", action: "create" | "edit" | "command", tool, path, relativePath, command, description })` (the sink's `authorizeNative`). Claude: writing tools and `Bash` are not pre-allowed in the session settings (`autoAllowBashIfSandboxed: false`); `canUseTool` checks the folder rules, then asks (`nativeAction`). Codex: `approvalPolicy: "untrusted"` and its approval requests are forwarded. Without an authorizer, native actions go ahead (the folder and sandbox still confine them). Reading and the web are never put.
 - The fake provider's CLI (`fixtures/fake-ai.mjs`) reads its keywords from the person's words, ignoring the `<document>` context and the list of attached files the adapters append, and asks before a `write` (message `native`).
 
@@ -28,7 +28,7 @@ The modules are plain JavaScript (four-space indentation), run without a build s
 
 ## Dependencies
 
-`@anthropic-ai/claude-agent-sdk` 0.3.287, `@modelcontextprotocol/sdk` 1.31.0, and `zod` 4.6.7, pinned in the root `package.json`. Node.js 22.12 or later. The version the runtime reports (`version.js`) is Common's own, from its `package.json`.
+`@anthropic-ai/claude-agent-sdk` 0.3.287, `@modelcontextprotocol/sdk` 1.31.0, `unpdf` 3.1.0 (the text of attached PDFs; pdf.js without native modules), and `zod` 4.6.7, pinned in the root `package.json`. Node.js 22.12 or later. The version the runtime reports (`version.js`) is Common's own, from its `package.json`.
 
 ## License
 

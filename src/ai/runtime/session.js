@@ -1,9 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
+import { withAttachments } from "./attachments.js";
 import { AiError, toAiError } from "./errors.js";
-/** The request's text, followed by the attached files' paths, which the agent opens with its own tools. */
-const withAttachments = (text, attachments) => !attachments.length ? text : `${text}\n\nAttached files (open them with your file tools; images and PDFs can be read directly):\n${attachments.map((a) => `- ${a.name} (${a.mimeType}): ${a.path}`).join("\n")}`;
 const settledWithin = (turn, ms) => Promise.race([turn.settled.then(() => true), new Promise((r) => setTimeout(() => r(false), ms).unref())]);
 export class AiSession {
     deps;
@@ -99,7 +98,11 @@ export class AiSession {
             if (!provider)
                 throw new AiError("PROVIDER_CRASHED", "the provider stopped before the request started");
             const attachments = options.attachments?.length ? await this.saveAttachments(turn.requestId, options.attachments) : [];
-            const outcome = await provider.send({ requestId: turn.requestId, text: withAttachments(text, attachments), ...(attachments.length ? { attachments } : {}), ...(options.context !== undefined ? { context: options.context } : {}) }, this.sinkFor(turn));
+            const request = await withAttachments(text, attachments, this.deps.log);
+            // Reading the files takes a moment: the request may have been stopped meanwhile.
+            if (turn.cancelled)
+                return this.finish(turn, "cancelled");
+            const outcome = await provider.send({ requestId: turn.requestId, text: request, ...(attachments.length ? { attachments } : {}), ...(options.context !== undefined ? { context: options.context } : {}) }, this.sinkFor(turn));
             return this.finish(turn, turn.cancelled ? "cancelled" : outcome);
         }
         catch (e) {
