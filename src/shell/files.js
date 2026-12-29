@@ -95,10 +95,10 @@ globalThis.EdukorsLoading = (() => {
         await EdukorsLoading.painted();
         // The conversations as written: changes made while the file is written stay unsaved.
         const signature = EdukorsAiAssistant.signature(doc);
-        // The notes as written, too; they go into the package the app made (the app never sees them).
-        const notes = EdukorsNotes.of(doc);
+        // The notes and the assistant's memory as written, too; they go into the package the app made (the app never sees them).
+        const notes = EdukorsNotes.of(doc), memory = EdukorsMemory.of(doc);
         const { bytes: appBytes, committed } = await app().toBytes(doc, { name: base });
-        const bytes = await EdukorsNotes.attach(appBytes, notes);
+        const bytes = await EdukorsMemory.attach(await EdukorsNotes.attach(appBytes, notes), memory);
         const own = check && doc.saved && doc.fingerprint && doc.name === base && doc.folder === folder;
         const result = await desktop.save({ folder, name: base, extension: extension(), bytes, replace, expected: own ? doc.fingerprint : undefined });
         if (result.conflict) return { conflict: result.conflict };
@@ -108,6 +108,7 @@ globalThis.EdukorsLoading = (() => {
         Object.assign(doc, { saved: true, name: base, folder: result.folder, file: result.file, path: result.path, originFormat: null, fingerprint: result.fingerprint, recovered: false });
         EdukorsAiAssistant.markSaved(doc, signature);
         EdukorsNotes.markSaved(doc, notes);
+        EdukorsMemory.markSaved(doc, memory);
         document.dispatchEvent(new CustomEvent('edukors:document-saved', { detail: { doc, committed } }));
         EdukorsAiAssistant.documentSaved(doc);
         EdukorsDocuments.refresh();
@@ -143,6 +144,7 @@ globalThis.EdukorsLoading = (() => {
       if (base.toLowerCase() === 'error') return { error: t('demoSaveError') };
       Object.assign(doc, { saved: true, name: base, folder, file: `${base}${extension()}` });
       EdukorsNotes.markSaved(doc, EdukorsNotes.of(doc));
+      EdukorsMemory.markSaved(doc, EdukorsMemory.of(doc));
       // The preview's Recent remembers what was "saved" while the page is open.
       simulatedRecent = [{ path: pathOf(doc), name: base, folder, file: doc.file, exists: true }, ...simulatedRecent.filter(entry => entry.path !== pathOf(doc))].slice(0, 10);
       document.dispatchEvent(new CustomEvent('edukors:document-saved', { detail: { doc } }));
@@ -274,6 +276,11 @@ globalThis.EdukorsLoading = (() => {
     try { return await EdukorsNotes.read(bytes); }
     catch (error) { Dialogs.toast({ t, message: fileMessage('notesUnreadable', { reason: error.message }) }); return ''; }
   }
+  // The assistant's memory (src/memory/memory.js), in the same way.
+  async function memoryIn(bytes) {
+    try { return await EdukorsMemory.read(bytes); }
+    catch (error) { Dialogs.toast({ t, message: fileMessage('aiMemoryUnreadable', { reason: error.message }) }); return ''; }
+  }
 
   // A file read by the host becomes a document tab (or activates the tab that already shows it).
   // A file of another format (opened from Open or Recent, when the app lists it in startDesktopApp's openExtensions)
@@ -300,11 +307,12 @@ globalThis.EdukorsLoading = (() => {
       } catch (error) { Dialogs.toast({ t, message: fileMessage('openFailed', { name: fileName, reason: error.message }) }); }
       return;
     }
-    let content, notes;
-    try { content = await app().fromBytes(bytes); notes = await notesIn(bytes); }
+    let content, notes, memory;
+    try { content = await app().fromBytes(bytes); notes = await notesIn(bytes); memory = await memoryIn(bytes); }
     catch (error) { Dialogs.toast({ t, message: fileMessage('openFailed', { name: fileName, reason: error.message }) }); return; }
     const doc = EdukorsDocuments.add({ saved: true, name, folder, file: fileName, path, fingerprint });
     EdukorsNotes.adopt(doc, notes);
+    EdukorsMemory.adopt(doc, memory);
     app().adopt(doc, content);
     EdukorsDocuments.activate(doc.id);
   }
@@ -490,8 +498,8 @@ globalThis.EdukorsLoading = (() => {
       if (!EdukorsDocuments.list().includes(doc) || !EdukorsDocuments.isModified(doc)) return;
       try {
         const own = app().draftBytes ? await app().draftBytes(doc) : (await app().toBytes(doc, { name: doc.name || EdukorsDocuments.nameOf(doc), draft: true })).bytes;
-        // The notes go into the draft too (when the app's draft is a package: a draft without them is still a draft).
-        const bytes = own instanceof Uint8Array ? await EdukorsNotes.attach(own, EdukorsNotes.of(doc)).catch(() => own) : own;
+        // The notes and the memory go into the draft too (when the app's draft is a package: a draft without them is still a draft).
+        const bytes = own instanceof Uint8Array ? await EdukorsNotes.attach(own, EdukorsNotes.of(doc)).then(withNotes => EdukorsMemory.attach(withNotes, EdukorsMemory.of(doc))).catch(() => own) : own;
         const result = await desktop.drafts.write({ key: entry.key, bytes, name: doc.name || EdukorsDocuments.nameOf(doc), path: doc.path || '' });
         if (!result?.error && drafts.get(doc.id) === entry) {
           entry.written = true;
@@ -512,10 +520,11 @@ globalThis.EdukorsLoading = (() => {
           const { bytes, error } = await desktop.drafts.read(item.key);
           if (error) throw new Error(error);
           const content = await app().fromBytes(bytes);
-          const notes = await notesIn(bytes);
+          const notes = await notesIn(bytes), memory = await memoryIn(bytes);
           // A recovered document has no file (its original, if any, is untouched) and has unsaved changes.
           const doc = EdukorsDocuments.add({ name: Dialogs.fill(t('recoveredName'), { name: item.name || t('untitled') }), recovered: true });
           EdukorsNotes.adopt(doc, notes);
+          EdukorsMemory.adopt(doc, memory);
           app().adopt(doc, content);
           EdukorsDocuments.activate(doc.id);
           keepDraft(doc, 0);

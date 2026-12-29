@@ -26,6 +26,10 @@
         </div>
       </aside>`;
 
+  // Settings → This document, with the assistant's memory: only in an app that asks for it (assistantMemory: true).
+  const documentNav = config.assistantMemory !== true ? '' : `        <button type="button" class="settings-nav-item" data-section="document" aria-controls="document-panel"><span id="document-nav-label">This document</span></button>\n`;
+  const documentPanel = config.assistantMemory !== true ? '' : `      <section id="document-panel" aria-labelledby="document-nav-label" hidden></section>\n`;
+
   const style = document.createElement('link');
   style.rel = 'stylesheet';
   style.href = new URL('shell.css', shell).href;
@@ -81,7 +85,7 @@ ${sidebar}      <main class="workspace" aria-label="No documents open">
       <nav class="settings-nav" aria-label="Settings sections">
         <button type="button" class="settings-nav-item" data-section="application" aria-current="page" aria-controls="application-panel"><span id="application-nav-label">Application</span></button>
         <button type="button" class="settings-nav-item" data-section="assistant" aria-controls="assistant-panel"><span id="assistant-nav-label">AI assistant</span></button>
-      </nav>
+${documentNav}      </nav>
       <div class="settings-body">
       <section id="application-panel" aria-labelledby="application-nav-label">
       <div class="preference"><div class="theme-label"><span id="appearance-label">Appearance</span></div><div class="theme-buttons" role="group" aria-labelledby="appearance-label"><button type="button" data-theme-option="system" aria-pressed="true">System</button><button type="button" data-theme-option="light" aria-pressed="false">Light</button><button type="button" data-theme-option="dark" aria-pressed="false">Dark</button></div></div>
@@ -90,7 +94,7 @@ ${sidebar}      <main class="workspace" aria-label="No documents open">
       <p class="preference-note" id="preference-note" role="status" hidden></p>
       </section>
       <section id="assistant-panel" aria-labelledby="assistant-nav-label" hidden></section>
-      </div>
+${documentPanel}      </div>
     </div>
   </dialog>
   <dialog class="help-dialog" id="help-dialog" aria-labelledby="help-title">
@@ -101,8 +105,8 @@ ${sidebar}      <main class="workspace" aria-label="No documents open">
 
   const common = [
     'icons/icons.js', 'i18n/translations.js', 'markdown/markdown.js', 'qr/qr.js', 'shapes/shapes.js', 'tables/tables.js', 'format/format-controls.js',
-    'menu/context-menu.js', 'files/file-dialogs.js', 'package/package.js', 'notes/notes.js',
-    'shell/shell.js', 'shell/desktop-window.js', 'shell/settings.js', 'shell/help.js', 'shell/documents.js', 'shell/files.js', 'shell/panels.js', 'shell/notes-panel.js',
+    'menu/context-menu.js', 'files/file-dialogs.js', 'package/package.js', 'notes/notes.js', 'memory/memory.js',
+    'shell/shell.js', 'shell/desktop-window.js', 'shell/settings.js', 'shell/help.js', 'shell/documents.js', 'shell/files.js', 'shell/panels.js', 'shell/notes-panel.js', 'shell/document-settings.js',
     'ai/ui/ai-host.js', 'ai/ui/ai-ui.js', 'ai/ui/ai-store.js', 'ai/ui/ai-conversations.js', 'ai/ui/ai-settings.js', 'ai/ui/ai-assistant.js'
   ].map(path => new URL(path, src).href);
   const app = (self.dataset.app || '').split(/\s+/).filter(Boolean).map(path => new URL(path, document.baseURI).href);

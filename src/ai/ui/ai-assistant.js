@@ -17,6 +17,8 @@
 //          for the person's approval;
 //   context(doc): the latest document state, sent with every request (unsaved edits included);
 //   documentId(doc): a stable id for the conversation's scope.
+// In an app with EdukorsAppConfig.assistantMemory: true, Common adds one tool of its own, update_memory: the assistant keeps the document's memory by itself (src/memory/
+// memory.js), without approval in any mode, and reads it with every request.
 // Calls to the user's MCP servers always ask first. Stop interrupts; changes already applied stay and can be undone.
 globalThis.EdukorsAiAssistant = (() => {
   const { t, h, icon, iconButton, errorText, windowLabel, timeText } = EdukorsAiUi;
@@ -28,6 +30,10 @@ globalThis.EdukorsAiAssistant = (() => {
   const closeButton = header.querySelector('[data-close-panel]');
 
   let app = { instructions: '', tools: [], context: () => null, documentId: doc => `doc-${doc.id}` };
+  // The app's tools and Common's: the document's memory, which the assistant updates without approval.
+  const hasMemory = globalThis.EdukorsAppConfig?.assistantMemory === true;
+  const memoryTool = { ...EdukorsMemory.tool, label: () => t('aiMemoryUpdated'), changes: false };
+  const allTools = () => (hasMemory ? [...app.tools, memoryTool] : app.tools);
   // Any kind of file can be attached: the runtime saves it where the agent can open it with its own tools (images
   // and PDFs are read directly by the model).
   const ATTACH_MAX_FILES = 10;
@@ -528,7 +534,7 @@ globalThis.EdukorsAiAssistant = (() => {
     const settings = store.state.settings || {};
     const userInstructions = (settings.instructions || '').trim();
     const common = 'You work in the document\'s folder: you may read, create, and edit files there, run commands, and search the web when the user allows it, but nothing outside that folder. The document itself changes only through the application\'s tools. Files the user attaches are listed after the request with their paths; open them with your file tools. When the user names a skill at the start of a request, read that skill and follow it; when the user names an MCP server, use its tools for the request.';
-    const instructions = [app.instructions, common, userInstructions && `Instructions from the user:\n${userInstructions}`].filter(Boolean).join('\n\n');
+    const instructions = [app.instructions, common, hasMemory && EdukorsMemory.INSTRUCTIONS, userInstructions && `Instructions from the user:\n${userInstructions}`].filter(Boolean).join('\n\n');
     let mcpServers;
     if ((settings.mcp || '').trim()) {
       const parsed = await host.call('mcp.parse', { text: settings.mcp });
@@ -548,7 +554,7 @@ globalThis.EdukorsAiAssistant = (() => {
       accountId: account.id,
       documentId: stateOfConversation(conv).documentId,
       instructions,
-      tools: app.tools.map(({ name, description, inputSchema }) => ({ name, description, inputSchema })),
+      tools: allTools().map(({ name, description, inputSchema }) => ({ name, description, inputSchema })),
       ...(Object.keys(options).length ? { options } : {}),
       ...(resumeId ? { resumeId } : {}),
       ...(mcpServers ? { mcpServers } : {}),
@@ -607,7 +613,9 @@ globalThis.EdukorsAiAssistant = (() => {
         stepTo(conv, 'preparing');
         if (conv === current()) renderThread();
       }
-      const context = app.context(documents.get(stateOfConversation(conv).documentId));
+      const doc = documents.get(stateOfConversation(conv).documentId);
+      const context = hasMemory ? EdukorsMemory.withMemory(app.context(doc), doc) : app.context(doc);
+      conv.memorySeen = EdukorsMemory.of(doc);
       const files = attachments.map(a => ({ name: a.name, mimeType: a.mimeType, data: toBase64(a.bytes) }));
       await host.call('session.send', { sessionId: conv.sessionId, text, requestId, ...(context ? { context: JSON.stringify(context) } : {}), ...(files.length ? { attachments: files } : {}) });
     } catch (error) {
@@ -641,6 +649,16 @@ globalThis.EdukorsAiAssistant = (() => {
         item.resolve(item.kind === 'authorize' ? { allow: false, message: 'The request ended.' } : false);
       }
     }
+  }
+
+  // The assistant rewrote the document's memory: an unsaved change, shown in Settings.
+  function updateMemory(doc, args, conv) {
+    try {
+      if (EdukorsMemory.update(doc, args, conv ? conv.memorySeen : EdukorsMemory.of(doc))) {
+        for (const type of ['edukors:document-modified', 'edukors:memory-changed']) document.dispatchEvent(new CustomEvent(type, { detail: { id: doc.id } }));
+      }
+      return 'The memory was updated.';
+    } finally { if (conv) conv.memorySeen = EdukorsMemory.of(doc); }
   }
 
   function toBase64(bytes) {
@@ -736,7 +754,7 @@ globalThis.EdukorsAiAssistant = (() => {
     // The agent asks the application to run one of its tools. In review mode, a change waits for approval.
     tool: async ({ sessionId, documentId, name, args }) => {
       const doc = documents.get(documentId);
-      const tool = app.tools.find(item => item.name === name);
+      const tool = allTools().find(item => item.name === name);
       if (!doc || !tool) return { content: `The tool ${name} is not available for this document.`, isError: true };
       const conv = bySession.get(sessionId);
       if (tool.changes !== false && currentMode() === 'plan') return { content: 'Plan mode is on: present the plan; the user chooses another mode to carry it out.', isError: true };
@@ -747,6 +765,7 @@ globalThis.EdukorsAiAssistant = (() => {
         if (!approved) return { content: 'The user declined this change. Do not retry it unless the user asks.', isError: true };
       }
       try {
+        if (tool.name === EdukorsMemory.TOOL && hasMemory) return { content: updateMemory(doc, args, conv) };
         const result = await tool.run(doc, args ?? {});
         // Pictures for the model to look at: { images: [{ mimeType, data (base64) }], ...the rest as text }.
         const images = Array.isArray(result?.images) && result.images.every(i => /^image\/(png|jpeg|gif|webp)$/.test(i?.mimeType) && typeof i?.data === 'string') ? result.images : null;
@@ -779,7 +798,7 @@ globalThis.EdukorsAiAssistant = (() => {
   const toolLabel = name => {
     const mcp = /^mcp__(.+?)__(.+)$/.exec(name);
     if (mcp) return t('aiToolMcp', { server: mcp[1], tool: mcp[2] });
-    const own = app.tools.find(tool => tool.name === name);
+    const own = allTools().find(tool => tool.name === name);
     return own?.label ? own.label() : name;
   };
   const details = (value, summaryKey) => {

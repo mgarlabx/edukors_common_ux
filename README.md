@@ -80,6 +80,7 @@ Apps built on Common today: the Text Editor (`mgarlabx/edukors_text_editor`) and
 | QR codes | `src/qr/qr.js` | No dependencies |
 | Document package (zip, OPC-like) | `src/package/package.js` | See [Edukors document package](docs/document-package.md) |
 | Notes: the person's own notes about a document, kept inside its file (toolbar button and floating panel) | `src/notes/notes.js`, `src/shell/notes-panel.js` | Saved and opened by Common for every app; not seen by the AI assistant. See [Document notes](docs/document-package.md#document-notes) |
+| Memory: what the AI assistant keeps about a document, inside its file (Settings → This document) | `src/memory/memory.js`, `src/shell/document-settings.js` | Only in apps with `assistantMemory: true` (the Graph Editor). See [The document's memory](docs/ai.md#the-documents-memory) |
 | Translations | `src/i18n/translations.js` | See [Translations](#translations) |
 | AI assistant: runtime, host protocol, screens | `src/ai/` | See [AI assistant](docs/ai.md) |
 | Electron host | `desktop/host.mjs`, `desktop/preload.cjs` | `startDesktopApp(options)` |

@@ -106,7 +106,7 @@
   document.getElementById('settings-close').insertAdjacentHTML('afterbegin',EdukorsIcons.svg('graph-Close'));
   for(const id of ['settings-close']) document.getElementById(id).addEventListener('click',() => dialog.close());
   for (const button of document.querySelectorAll('[data-section]')) {
-    button.insertAdjacentHTML('afterbegin', EdukorsIcons.svg(button.dataset.section === 'application' ? 'common-interface' : 'graph-Ai'));
+    button.insertAdjacentHTML('afterbegin', EdukorsIcons.svg({ application: 'common-interface', document: globalThis.EdukorsAppConfig?.documentSettings?.icon || 'slides-file' }[button.dataset.section] || 'graph-Ai'));
     button.addEventListener('click', () => {
       for (const item of document.querySelectorAll('[data-section]')) {
         const active = item === button;

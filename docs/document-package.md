@@ -32,6 +32,7 @@ docProps/thumbnail.png              optional preview
 <app>/media/image1.png, …           pictures, each reached by a relationship, never by a raw path
 <app>/ai/conversations/<id>.json    the document's AI conversations (src/ai/ui/ai-conversations.js)
 notes/notes.txt                     the person's notes about the document, when there are any (src/notes/notes.js)
+memory/memory.md                    the AI assistant's memory of the document, when there is one (src/memory/memory.js)
 ```
 
 Example: the Common demo's `.ecmx` (see [The Common demo's document file](common-document-format.md)):
@@ -50,6 +51,10 @@ common/ai/conversations/<id>.json
 ### Document notes
 
 The notes the person keeps with a document (the Notes button) are one UTF-8 text part, `notes/notes.txt` (content type `text/plain`), reached from the package root (`_rels/.rels`) by the relationship type `https://edukors.org/package/relationships/notes`. They belong to the package, like `docProps/`, not to the app's folder, so Common writes and reads them for every app without the app knowing: Save adds the part to the bytes the app's `toBytes` returned (`EdukorsPackage.addRootParts`), and Open reads only that part (`EdukorsPackage.rootPart`). A document without notes has no notes part. The AI assistant never reads them, and converters leave them out like the conversations.
+
+### The assistant's memory
+
+The memory the AI assistant keeps about a document is one UTF-8 text part, `memory/memory.md` (content type `text/markdown`, at most 4,000 characters), reached from the package root by the relationship type `https://edukors.org/package/relationships/ai-memory`. Common writes and reads it as it does the notes (`src/memory/memory.js`), for every app; a document without a memory has no such part, and converters and exports leave it out. Unlike the notes, the assistant reads and writes it: see [AI assistant](ai.md#the-documents-memory). A version of an app from before the memory drops it when it saves the file.
 
 ### Matching Office, part by part
 

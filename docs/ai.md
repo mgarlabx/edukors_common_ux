@@ -66,6 +66,17 @@ Laid out as in the Slides editor.
 - **Steps in the conversation**: while the agent works, each phase appears as a line in the conversation: Starting the service, Preparing, Thinking, Reading, Researching, Applying changes, with a spinner and the seconds; when it ends, a check and its duration ("Thought · 6 s"). Text, tools, and cards end the running step. After 3 seconds with no event (and no card waiting for the person), a Thinking step appears, so the conversation is never silent for long. Steps that end in under a second leave no line. Steps are not saved with the conversation.
 - Every request carries the latest document state (`context`), unsaved edits included. Tools appear as chips with their result; the app names its own tools ("Added text"). Calls to the user's MCP servers stop at a card: Allow, Always allow (later calls to that server in the same conversation go ahead without asking; a new conversation asks again), or Decline. Questions from the agent appear as cards with the offered answers and a free answer. Stop interrupts and declines anything still waiting; changes already applied stay and can be undone. Errors appear in words from the stable error codes.
 
+## The document's memory
+
+Each document has a memory (`src/memory/memory.js`): a short summary, at most 4,000 characters, of what matters for later work on it (audience, goals, decisions, preferences). An app turns it on with `assistantMemory: true` in `EdukorsAppConfig`; today only the Graph Editor does. Without it there is no tool, no instructions and no section in Settings, though a memory already in a file is kept when the file is saved.
+
+- **The assistant keeps it by itself.** Common adds the tool `update_memory` to the app's tools and, to the instructions, when to use it. The tool replaces the whole text, so the memory is rewritten and does not pile up. It never waits for approval and works in every mode, Plan included, since it does not change the document; the conversation shows "Memory updated". The agent decides what to keep: there is no extra request to the service.
+- **It goes with every request**, as `documentMemory` in the context, so new conversations have it. The instructions treat it as background: it gives no permissions and overrides nothing.
+- **The person has the last word.** Settings → This document shows it, to edit or clear. If the person edits it while the agent works, the agent's update is refused with the text as it is now, to be merged.
+- **It is saved inside the document's file** ([document package](document-package.md#the-assistants-memory)), so a change is an unsaved change (`doc.memoryModified`) and whoever receives the file can read it. A document saved back into another format has no memory.
+
+Covered by `tests/memory.test.mjs`.
+
 ## Conversations inside the document package
 
 Each document keeps its own conversations in its package (`src/ai/ui/ai-conversations.js`):
